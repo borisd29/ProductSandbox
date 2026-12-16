@@ -9,15 +9,17 @@ import { capacityStatus, effortDifference, effortLabel, estimate, formatEffort, 
   type Unit, type Item, type Scenario } from './model'
 import { CapacityFields } from './CapacityFields'
 import { Dialog } from './Dialog'
+import { SpecProof, SpecGuide } from './SpecProof'
+import { needsReview, review, seedExamples } from './requirements'
 import { GuideSection, QuickGuide, type Topic } from './Guide'
 
 const key = 'productsandbox.scopeshift.v1'
 function load() {
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return { data: demo, blocked: false }
+    if (!raw) return { data: {...demo, items: seedExamples(demo.items)}, blocked: false }
     const data = restoreWorkspace(JSON.parse(raw))
-    if (data) return { data, blocked: false }
+    if (data) return { data: {...data, items: seedExamples(data.items)}, blocked: false }
   } catch { /* Leave unreadable storage untouched. */ }
   return { data: demo, blocked: true }
 }
@@ -30,7 +32,7 @@ function Gauge({ percent }: { percent: number }) {
 
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
 const future = [
-  [FileCheck2, 'SpecProof'], [Workflow, 'Agent Scenarios'], [Users, 'RoleView'],
+  [Workflow, 'Agent Scenarios'], [Users, 'RoleView'],
   [ShieldCheck, 'PolicyPatch'], [BookOpen, 'Decision Log'],
 ] as const
 
@@ -48,6 +50,17 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false)
   const { scenarios, items, active } = data
   const scenario = scenarios[active]
+  const [proof, setProof] = useState(false)
+  const [featureId, setFeatureId] = useState<number>()
+  const [lastIncluded, setLastIncluded] = useState<number>()
+  const feature = items.find(i => i.id === featureId) ?? items[0]
+  const gaps = needsReview(items, scenario.scope)
+  function navigate(toProof: boolean, id?: number) {
+    if (id !== undefined) setFeatureId(id)
+    setProof(toProof)
+    setMenu(false)
+    window.scrollTo(0,0)
+  }
   const stats = summarize(items, scenario)
   const totalValue = backlogValue(items)
   const prefix = data.prefix ?? 'PS'
@@ -70,6 +83,7 @@ export default function App() {
   }
   function toggle(id: number) {
     const ids = new Set(scenario.scope)
+    setLastIncluded(ids.has(id) ? undefined : id)
     if (ids.has(id)) ids.delete(id)
     else ids.add(id)
     update({ scope: [...ids] })
@@ -144,7 +158,8 @@ export default function App() {
       <div className="brand"><span><Box size={23} strokeWidth={2.2}/></span>ProductSandbox</div>
       <nav>
         <div className="eyebrow">Workspace</div>
-        <div className="navlink current"><Layers/> ScopeShift</div>
+        <button className={'navlink' + (!proof ? ' current' : '')} aria-current={!proof ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
+        <button className={'navlink' + (proof ? ' current' : '')} aria-current={proof ? 'page' : undefined} onClick={() => navigate(true)}><FileCheck2/> SpecProof</button>
         <div className="eyebrow mt-8">Coming soon</div>
         {future.map(([Icon, name]) => <div key={name} className="navlink"><Icon/>{name}<LockKeyhole className="ml-auto" size={13}/></div>)}
       </nav>
@@ -158,13 +173,15 @@ export default function App() {
       <header>
         <button className="icon desktop" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeft/></button>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
-        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>ScopeShift</strong>
+        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{proof ? 'SpecProof' : 'ScopeShift'}</strong>
         <div className="ml-auto flex items-center gap-2 text-xs">
           {saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
+        {proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+          save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
           <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
           <div className="flex gap-2.5 flex-wrap">
@@ -212,6 +229,10 @@ export default function App() {
             <p>{missing.length} selected {missing.length === 1 ? 'item needs' : 'items need'} an estimate in {unitName}. The chart shows only estimated work.</p>
             <button className="compact" onClick={() => openItem(missing[0])}>Estimate {itemKey(missing[0], prefix)}</button>
           </div>}
+          {!!gaps.length && <details className="release-check">
+            <summary><span role="status">{gaps.length} selected {gaps.length === 1 ? 'feature needs' : 'features need'} requirements review. You can proceed.</span></summary>
+            {gaps.map(i => <button key={i.id} onClick={() => navigate(true,i.id)}>{itemKey(i,prefix)} — {i.title}</button>)}
+          </details>}
           <div className="guide-links">
             <button className="guide-link" onClick={() => guide(estimateTopic)}><CircleHelp/>How to estimate {unitName}</button>
             <button className="guide-link" onClick={() => guide('value')}>How to score value</button>
@@ -232,11 +253,13 @@ export default function App() {
             <button className="compact primary" onClick={() => openItem()}><Plus/>Add item</button>
           </div>
           <div className="overflow-x-auto">
-            <table><thead><tr><th>Scope</th><th>Backlog item</th><th>Priority</th><th>{units[unit]}</th><th>Business value</th><th aria-label="Edit"/></tr></thead>
+            <table><thead><tr><th>Scope</th><th>Backlog item</th><th>Priority</th><th>{units[unit]}</th><th>Business value</th><th>Readiness</th><th aria-label="Edit"/></tr></thead>
               <tbody>{visible.map(i => {
                 const selected = scenario.scope.includes(i.id)
                 const open = () => openItem(i)
                 const amount = estimate(i, unit)
+                const readiness = review(i.spec)
+                const label = readiness.score === null ? 'No score' : readiness.score + '%'
                 return <tr key={i.id}>
                   <td><input type="checkbox" checked={selected} onChange={() => toggle(i.id)} aria-label={'Include ' + i.title}/></td>
                   <td><button className="item" onClick={open}><small>{itemKey(i, prefix)}</small>{i.title}</button></td>
@@ -245,6 +268,13 @@ export default function App() {
                     ? <button className="guide-link" aria-label={'Estimate ' + i.title} onClick={open}>Estimate</button>
                     : <><span className="points">{amount}</span><span className="point-unit"> {effortLabel(unit, amount)}</span></>}</td>
                   <td><div className="value">{i.value}<span><i style={{width: i.value + '%'}}/></span></div></td>
+                  <td className="proof-cell"><button className={'readiness' + (readiness.complete ? ' done' : '')}
+                    title={readiness.complete ? 'Open SpecProof' : 'Requirements review needed'}
+                    aria-label={'Review requirements for ' + i.title + ', ' + label + (readiness.complete ? '' : ', incomplete')}
+                    onClick={() => navigate(true,i.id)}>
+                    {readiness.complete ? <CircleCheck/> : <TriangleAlert/>}{label}</button>
+                    {selected && lastIncluded === i.id && !readiness.complete && <small role="status" className="text-amber-800">Included with gaps</small>}
+                  </td>
                   <td><button className="icon" aria-label={'Edit ' + i.title} onClick={open}><Pencil size={15}/></button></td>
                 </tr>
               })}</tbody>
@@ -252,6 +282,7 @@ export default function App() {
           </div>
           {!visible.length && <div className="p-8 text-center">{items.length ? <>No matching items. <button onClick={clearFilters}>Clear filters</button></> : 'Your backlog is empty. Add an item to start planning.'}</div>}
         </section>
+        </>}
       </main>
     </div>
     {(modal === 'new' || modal === 'settings') && <Dialog title={modal === 'new' ? 'New scenario' : 'Scenario settings'} close={close}>
@@ -299,7 +330,7 @@ export default function App() {
       </form>
     </Dialog>}
     {modal === 'remove' && editing && <Dialog title="Delete item?" close={close}>
-      <p>Remove “{editing.title}” from the backlog and every scenario?</p>
+      <p>Remove “{editing.title}” and its requirements from the backlog and every scenario?</p>
       {actions('Delete item', () => {setData(removeItem(data, editing.id)); close()}, true)}
     </Dialog>}
     {modal === 'deleteScenario' && <Dialog title="Delete scenario?" close={close}>
@@ -307,8 +338,8 @@ export default function App() {
       {actions('Delete scenario', () => {setData({ ...data, active: 0, scenarios: scenarios.filter((_,i) => i !== active) }); close()}, true)}
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
-      <p>This will replace all your backlog items and scenarios with the original demo. This action cannot be undone.</p>
-      {actions('Reset demo data', () => {setBlocked(false); setData({...demo}); clearFilters(); close()}, true)}
+      <p>This will replace all backlog items, requirements and scenarios with the original demo. This action cannot be undone.</p>
+      {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:seedExamples(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
       <p className="mb-3">Differences are relative to {scenario.name}. Effort differences appear only for fully estimated plans using the same unit.</p>
@@ -347,8 +378,8 @@ export default function App() {
         </div>
       })}
     </Dialog>}
-    {modal === 'help' && <Dialog title="ScopeShift quick guide" close={close} wide>
-      <QuickGuide first={topic} plan={{items, scenario, prefix}}/>
+    {modal === 'help' && <Dialog title={proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
+      {proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
     </Dialog>}
   </div>
 }

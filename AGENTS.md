@@ -8,7 +8,8 @@ Help teams validate product decisions before engineering begins.
 - Write all UI copy in English. Explain changes to the owner in Bulgarian.
 - Keep ScopeShift calculations pure and test capacity boundaries and scenario comparisons.
 - Maintain accessible contrast, keyboard navigation and responsive layouts.
-- Keep SpecProof, Agent Scenarios, RoleView, PolicyPatch and Decision Log out of this milestone.
+- v0.2 includes ScopeShift and SpecProof. Keep Agent Scenarios, RoleView, PolicyPatch and Decision Log out of this milestone.
+- Preserve existing local data. SpecProof coverage measures applicable scenarios only. Requirements warnings must never change release scope.
 - Run npm test and npm run build before delivery. Update README when startup instructions change.
 
 - Reuse src/Dialog.tsx for all new dialogs. Clicking or tapping outside must dismiss overlays without submitting changes. Keep Escape and the close button available.

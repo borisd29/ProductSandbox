@@ -1,0 +1,76 @@
+button.navlink.current { color: #1d53d9; background: #ebf2ff; font-weight: 650 }
+.release-check { margin-top: 16px; background: #fff7e2; padding: 11px 15px; border-radius: 8px }
+.release-check summary { color: #815008; font-weight: 550 }
+.release-check button, .tips button {
+  display: block; width: 100%; text-align: left; height: auto; padding: 11px 0;
+  background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0;
+  box-shadow: none; font-weight: 450; line-height: 1.55; overflow-wrap: anywhere;
+}
+.release-check button:first-of-type, .tips button:first-child { margin-top: 10px }
+.release-check button:hover, .tips button:hover { color: var(--blue); text-decoration: underline }
+button.readiness {
+  height: 28px; padding: 0 8px; border: 1px solid transparent; box-shadow: none;
+  background: #fff5dc; color: #854d0e; white-space: nowrap; gap: 5px; font-size: 12px;
+}
+button.readiness svg { width: 14px; height: 14px }
+button.readiness.done { color: #086345; background: #e6f8f1 }
+button.readiness:hover { border-color: currentColor }
+.proof { font-size: 14px; overflow-wrap: anywhere }
+.proof-card { padding: 22px; min-width: 0 }
+.proof-card h2 { display: flex; align-items: center; gap: 9px }
+.proof-card h2 svg { color: var(--blue); width: 19px }
+.proof-card p { font-size: 13px; margin-top: 8px }
+.proof-card label { display: block; font-size: 13px; font-weight: 550; min-width: 0 }
+.proof-card input:not([type=checkbox]), .proof-card textarea, .proof-card select {
+  width: 100%; min-width: 0; display: block; border: 1px solid #cfd8e6; border-radius: 7px;
+  background: white; color: #203351; padding: 9px 11px; font-size: 14px; font-weight: 420;
+}
+.proof-card textarea { resize: vertical; font-size: 13px }
+.feature-summary { display: flex; gap: 24px; align-items: center; margin-bottom: 20px }
+.feature-picker { flex: 1; min-width: 0 }
+.feature-picker .selector { margin-top: 7px; border: 1px solid #cfd8e6; padding: 10px 12px; font-weight: 600; justify-content: space-between }
+.feature-picker .selector svg { flex: none }
+.feature-picker .selector select { height: 100% }
+.feature-data { display: flex; gap: clamp(16px,3vw,48px); align-items: center }
+.feature-data small { margin-bottom: 6px }
+.proof-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 20px; align-items: start }
+.proof-editor, .proof-side { display: grid; gap: 20px; min-width: 0 }
+.story-fields { display: grid; gap: 12px; margin-top: 18px }
+.story-fields label, .criterion > label { display: grid; grid-template-columns: 67px 1fr; align-items: center }
+.criterion { border-top: 1px solid var(--line); margin-top: 15px; padding-top: 10px; min-width: 0; display: grid; gap: 10px; font-size: 13px }
+.criterion input { margin-right: 4px }
+.assessment { display: grid; grid-template-columns: 1fr 155px; align-items: center; gap: 6px 12px; border-top: 1px solid var(--line); padding: 11px 0 }
+.assessment small { grid-column: 1 / -1 }
+.assessment select { font-size: 13px; padding: 7px; color: #53647b }
+.assessment select.covered { background: #ebfaf4; color: #096348 }
+.assessment select.missing { background: #fff1ed; color: #a13622 }
+.score { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; color: var(--muted); font-size: 13px }
+.score b { color: #1d53d9; font-size: 32px; font-weight: 650; letter-spacing: -1px }
+.proof progress { width: 100%; height: 10px; border: 0; border-radius: 10px; background: #e9eef6; overflow: hidden }
+.proof progress::-webkit-progress-bar { background: #e9eef6 }
+.proof progress::-webkit-progress-value { background: var(--blue); border-radius: 10px }
+.score-counts { margin: 10px 0 15px; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #445675 }
+.tips { max-height: 390px; overflow: auto }
+.tips button { padding: 12px 4px }
+@media (min-width: 851px) {
+  .proof-side { position: sticky; top: 16px }
+  .tips { max-height: clamp(120px, 100vh - 455px, 390px) }
+}
+@media (max-width: 850px) {
+  .proof-grid { display: flex; flex-direction: column-reverse }
+  .proof-editor, .proof-side { width: 100% }
+  .feature-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px }
+  .feature-data { justify-content: space-between }
+  .tips { max-height: 150px }
+  .proof-card { padding: 16px }
+}
+@media (max-width: 760px) {
+  td.proof-cell:nth-child(6) { grid-column: 2 / 5; margin-top: 8px; text-align: left }
+  td.proof-cell::before { content: 'Readiness'; font-size: 12px; margin-right: 10px; color: var(--muted) }
+}
+@media (max-width: 500px) {
+  .assessment { grid-template-columns: minmax(0, 1fr) }
+  .feature-data { gap: 8px; font-size: 12px; align-items: start }
+  .story-fields label, .criterion > label { display: grid; grid-template-columns: 1fr; gap: 5px }
+  .criterion > div { flex-wrap: wrap }
+}

@@ -1,8 +1,11 @@
+import type { Requirements } from './requirements.ts'
+
 export const priorities = ['High', 'Medium', 'Low'] as const
 export const units = { points: 'Story points', days: 'Man-days', hours: 'Man-hours' } as const
 export type Unit = keyof typeof units
 export const hoursPerDay = 8
 export type Item = {
+  spec?: Requirements
   id: number
   customKey?: string
   title: string

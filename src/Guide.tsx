@@ -73,10 +73,6 @@ function Value() {
       <dt>81–100</dt><dd>Removes a critical blocker, protects a key account or addresses a major risk.</dd>
     </dl>
     <p>Start near the middle of the band. Move up for wider reach or strong evidence from usage, interviews or contracts. Move down for limited reach or uncertain demand. Estimate effort separately.</p>
-    <div className="guide-example">
-      <strong>Why might CSV export score 65?</strong>
-      <p>It saves analysts hours of copying each week, putting it in the 61–80 band. Only one team has confirmed the need, so choose 65 near the lower end. A sign-in requirement blocking a confirmed rollout could score 95.</p>
-    </div>
     <p>Scores are planning judgments. A score of 80 does not imply twice the financial return of 40.</p>
   </>
 }
