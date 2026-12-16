@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMode } from './Mode'
 import { turn } from './hybrid'
+import { ComparisonView } from './ComparisonView'
+import { probeOne, probes, type Comparison, type ProbeRow } from './comparison'
 import { Builder, uid } from './Builder'
 import { Lab, type Product } from './Lab'
 import { eventFor, evaluate, prepare, run, validateScenario, type Report, type Scenario } from './scenarios'
@@ -20,6 +22,9 @@ function valid(s:Session){
 export default function Agents(product:Product){
   const [stored]=useState(()=>readLocal<Scenario[]>('custom',[],list=>Array.isArray(list)&&list.every(c=>!validateScenario(c))))
   const [history]=useState(()=>readLocal<Report[]>('reports',[],list=>Array.isArray(list)&&list.every(r=>Array.isArray(r.results)&&r.results.every(x=>x.config&&Array.isArray(x.actions)&&Array.isArray(x.errors)&&!validateScenario(x.config)))))
+  const [results]=useState(()=>readLocal<Comparison[]>('comparisons',[],list=>Array.isArray(list)&&list.every(r=>Array.isArray(r.rows)&&r.rows.every(x=>x.actual&&x.baseline&&x.probe?.expected?.fields))))
+  const [comparisons,store]=useState(results.value)
+  const [count,advance]=useState(0)
   const [custom,configure]=useState(stored.value)
   const [reports,record]=useState(history.value)
   const [storageError,storageWarn]=useState(false)
@@ -60,6 +65,29 @@ export default function Agents(product:Product){
     })
   })
   const act=(event:Event)=>{if(!lock.current)set(list=>[step(list[0],event),...list.slice(1)])}
+  async function compare(){
+    if(lock.current||!mode.client)return
+    lock.current=true;work(true);advance(0)
+    const token=epoch.current
+    const rows:ProbeRow[]=[]
+    let status='Completed'
+    try {
+      for(const probe of probes){
+        const row=await probeOne(probe,mode.client)
+        if(epoch.current!==token){status='Stopped';break}
+        rows.push(row)
+        advance(rows.length)
+      }
+    }catch(e){
+      status='Interrupted at test '+(rows.length+1)+' — '+String(e)
+      if(epoch.current===token)mode.failed(status)
+    }finally{
+      const list=[{when:new Date().toISOString(),model:mode.model.id,rows,status},...comparisons]
+      store(list)
+      if(results.blocked||!writeLocal('comparisons',list))storageWarn(true)
+      if(epoch.current===token){lock.current=false;work(false)}
+    }
+  }
   async function send(text:string){
     if(lock.current)return
     lock.current=true;work(true)
@@ -81,7 +109,10 @@ export default function Agents(product:Product){
     {(stored.blocked||history.blocked||storageError)&&<p className="warning">Scenario or report storage is unreadable or full. Changes may be temporary. Export results before leaving.</p>}
     <div className="agent-tabs">{['Playground','Activity log','Scenario Builder','Evaluation Lab'].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>view(t)}>{t}</button>)}</div>
     {tab==='Scenario Builder'?<Builder data={product.data} custom={custom} save={save} launch={rehearsal} evaluate={c=>execute([c])}/>:
-    tab==='Evaluation Lab'?<Lab {...product} reports={reports} custom={custom} execute={execute} replay={rehearsal}/>:<>
+    tab==='Evaluation Lab'?<div className="agent-stack">
+      <ComparisonView reports={comparisons} active={mode.client?mode.model.id:undefined} run={compare} running={busy} stop={()=>mode.stop('Evaluation stopped. Simulation Mode is active.')} count={count}/>
+      <fieldset disabled={busy}><Lab {...product} reports={reports} custom={custom} execute={execute} replay={rehearsal}/></fieldset>
+    </div>:<>
     <fieldset disabled={busy} className="agent-toolbar">
       <label>Agent<select value={s.agent} onChange={e=>launch(fresh(e.target.value))}>{Object.entries(agents).map(([k,t])=><option key={k} value={k}>{t.name}</option>)}</select></label>
       <label>Test role<select value={s.role} onChange={e=>act({role:e.target.value as RoleChoice})}>{roleOptions}</select></label>

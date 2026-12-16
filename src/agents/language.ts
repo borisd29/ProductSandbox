@@ -63,7 +63,7 @@ export function parse(input:string, ctx:Context):Interpretation {
   if('reason' in t.fields){
     const why=text.match(/(?:because |(?:them |it )?for (?:our |my |the )?)(.+)/i)?.[1]
     if(why && !/^(team|me|my team|our team)[.!]?$/i.test(why) && !matchOption(t.options.department??[],why)
-       && !/^\d+ days/i.test(why)) fields.reason=why
+       && !/^(?:\d+|\w+) days/i.test(why)) fields.reason=why
   }
   const pending=ctx.pending
   if(!Object.keys(fields).length && pending && !t.options[pending] && pending!==numeric &&

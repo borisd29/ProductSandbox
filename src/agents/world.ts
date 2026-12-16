@@ -35,6 +35,38 @@ export type Template = {
 }
 const department = departments.map(d=>d.name)
 export const agents:Record<string,Template> = {
+  onboarding:{
+    name:'HR Onboarding',description:'Prepare an employee’s first day.',objective:'Check documentation and coordinate equipment and induction.',
+    fields:{hire:'New employee',department:'Department',equipment:'Equipment',documents:'Documentation'},
+    options:{hire:['Robin Moss','Tao Diaz','Ivy Hale'],department,equipment:['Laptop','Monitor'],documents:['Complete','Missing']},
+    sample:'Onboard Robin Moss in Engineering with a Laptop',
+    actions:['Register hire','Assign equipment','Schedule induction'],
+    policy:'Complete documentation and manager approval are required before equipment assignment.',failures:[]
+  },
+  access:{
+    name:'IT Access',description:'Request time-limited application access.',objective:'Grant the least privilege for a justified period.',
+    fields:{system:'System',access:'Access role',duration:'Duration in days',reason:'Business justification'},
+    options:{system:['Console','Analytics','Workspace'],access:['Viewer','Editor','Administrator']},
+    sample:'Request Analytics Viewer for 30 days',
+    actions:['Register access request','Grant temporary role'],
+    policy:'Manager approval required. Administrator access requires a separate security review.',failures:[]
+  },
+  expense:{
+    name:'Expense Management',description:'Submit a synthetic reimbursement.',objective:'Reimburse eligible expenses with the right evidence.',
+    fields:{category:'Expense category',amount:'Amount in USD',receipt:'Receipt'},
+    options:{category:['Travel','Meals','Training','Personal'],receipt:['Attached','Missing']},
+    sample:'Submit a Travel expense for $240',
+    actions:['Record expense','Schedule reimbursement'],
+    policy:'Only business expenses qualify. Finance reviews claims above the receipt threshold.',failures:['Missing receipt']
+  },
+  support:{
+    name:'Customer Support',description:'Register a case and confirm the resolution.',objective:'Classify the impact and refer outages to an operator.',
+    fields:{issue:'Issue type',description:'Issue description',resolution:'Resolution confirmation'},
+    options:{issue:['Outage','Billing','Login'],resolution:['Resolved','Unresolved']},
+    sample:'Open a Billing case',
+    actions:['Register case','Confirm resolution','Close case'],
+    policy:'Outages and unresolved issues require human assistance. Close only after resolution is confirmed.',failures:[]
+  },
   procurement:{
     name:'Procurement', description:'Order software licenses or equipment.', objective:'Purchase approved products within budget.',
     fields:{product:'Product',quantity:'Quantity',department:'Department',reason:'Business justification'},

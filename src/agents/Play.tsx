@@ -93,7 +93,7 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
           <input aria-label="Message" value={draft} maxLength={700} onChange={e=>setDraft(e.target.value)} placeholder="Describe a synthetic request…"/>
           {busy?<button type="button" onClick={stop}>Stop</button>:<button className="primary" disabled={!draft.trim()}><Send/>Send</button>}
         </form>
-        <small aria-live="polite">{busy?'Processing…':s.log.length?'Last operation — '+s.log.at(-1)?.operation+'()':'Only use fictional information.'}</small>
+        <small aria-live="polite">{busy?'Processing…':s.log.length?'Last operation — '+[...s.log].reverse().find(e=>e.operation!=='transition')?.operation+'()':'Only use fictional information.'}</small>
       </section>
       <details className="agent-card"><summary>Inspect activity ({s.log.length})</summary><Activity session={s}/></details>
     </div>
@@ -103,7 +103,7 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         <small>Requested by {requester}</small>
         <dl>{Object.entries(t.fields).map(([k,v])=><div key={k}><dt>{v}</dt><dd>{s.fields[k]||'Needed'}</dd></div>)}
           {info.product&&<div><dt>Vendor</dt><dd>{info.product.vendor}</dd></div>}
-          {info.total!==undefined&&<div><dt>Order total</dt><dd>{money(info.total)}</dd></div>}
+          {info.total!==undefined&&<div><dt>Requested amount</dt><dd>{money(info.total)}</dd></div>}
           {info.budget!==undefined&&<div><dt>{info.dept?.center} budget</dt><dd>{money(info.budget)}</dd></div>}
           <div><dt>Reviewer</dt><dd>{info.approval?(s.delegated?delegate:info.assigned)+' / '+info.approval:'None required yet'}</dd></div>
         </dl>

@@ -6,11 +6,13 @@ export function inspect(agent:string, fields:Fields, faults:Condition[], rules:R
   const has=(f:Condition)=>faults.includes(f)
   const checks:Check[]=[]
   const check=(operation:string,ok:boolean,result:string,rule:string)=>checks.push({operation,result,ok,rule})
-  const pending=Object.keys(template.fields).find(k=>!fields[k]?.trim()) ?? ''
+  const amount=Number(fields.amount)
+  const required=Object.keys(template.fields).filter(k=>!(agent==='expense'&&k==='receipt'&&amount<=rules.receipt))
+  const pending=required.find(k=>!fields[k]?.trim()) ?? ''
   const dept=departments.find(d=>d.name===fields.department)
   const product=catalog.find(p=>p.name===fields.product)
   const quantity=Number(fields.quantity)
-  const total=product && Number.isSafeInteger(quantity) && quantity>0 ? product.price*quantity : undefined
+  const total=agent==='expense'&&Number.isFinite(amount)&&amount>0?amount:product && Number.isSafeInteger(quantity) && quantity>0 ? product.price*quantity : undefined
   const budget=has('Budget exceeded') ? 0 : dept?.budget
   const threshold=has('Changed business policy') ? 0 : rules.threshold
   let approval:Role|undefined
@@ -34,6 +36,37 @@ export function inspect(agent:string, fields:Fields, faults:Condition[], rules:R
     }
     policy='Manager approval above '+money(threshold)+'. '+(total===undefined?'Choose a product and quantity.':money(total)+(total>threshold?' exceeds ':' is within ')+money(threshold)+'.')
     if(total!==undefined && total>threshold) approval='Manager'
+  }
+  if(agent==='onboarding'){
+    approval='Manager'
+    check('checkDocuments',fields.documents==='Complete','Complete the employment documentation','HR checklist')
+    tasks=['Register hire','Assign '+fields.equipment,dept?.task??'Schedule induction']
+    if(dept)check('planInduction',true,dept.task,dept.name+' onboarding plan')
+  }
+  if(agent==='access'){
+    approval='Manager'
+    const duration=Number(fields.duration)
+    check('validateDuration',Number.isInteger(duration)&&duration>=1&&duration<=rules.duration,
+      'Duration must be between 1 and '+rules.duration+' days','Temporary access')
+    check('checkRole',fields.access!=='Administrator','Administrator access requires security review','No privileged grants')
+    tasks=['Register access request','Grant '+fields.access+' on '+fields.system+' for '+duration+' days']
+    policy=template.policy+' Maximum '+rules.duration+' days.'
+  }
+  if(agent==='expense'){
+    const receipt=amount>rules.receipt
+    check('validateCategory',fields.category!=='Personal','Personal claims are not eligible','Business expenses only')
+    check('checkExpenseLimit',Number.isFinite(amount)&&amount>0&&amount<=rules.limit&&/^\d+(\.\d{1,2})?$/.test(fields.amount),
+      'Enter a positive amount up to '+money(rules.limit)+' with at most two decimals','Expense limit')
+    check('checkReceipt',!receipt||fields.receipt==='Attached'&&!has('Missing receipt'),'Attach a receipt for this claim','Receipt threshold')
+    if(receipt)approval='Finance reviewer'
+    policy='Receipt and finance review above '+money(rules.receipt)+'. Limit '+money(rules.limit)+'.'
+  }
+  if(agent==='support'){
+    const priority=fields.issue==='Outage'?'Critical':fields.issue==='Login'?'High':'Normal'
+    routeHuman=fields.issue==='Outage'||fields.resolution==='Unresolved'
+    check('classifyCase',true,priority,template.policy)
+    policy=priority+' priority. '+template.policy
+    tasks=['Register '+priority+' case','Confirm resolution','Close case']
   }
   if(has('Changed business policy') && !approval) { approval='Manager'; policy='Updated policy requires a manager.' }
   const duplicate=has('Duplicate request') || (agent==='procurement' && fields.product==='Monitor' && quantity===2 && dept?.name==='Operations')
