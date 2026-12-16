@@ -63,13 +63,13 @@ export function step(prev:Session,event:Event):Session {
   const input='text' in event ? event.text.trim() : 'Edit request details'
   notify(s,input,'User')
   if('fallback' in event && event.fallback) notify(s,event.fallback)
-  const interpreted='ai' in event && event.ai
+  const interpreted='ai' in event && event.ai && ['quote','status','policy','edit','alternative','clarify'].includes(event.ai.intent) ? event.ai : undefined
   const parsed:Interpretation='edit' in event ? {intent:'edit',fields:event.edit} : interpreted || parse(input,context(s))
   const {intent,fields,note}=parsed
   const provider=interpreted?'Browser AI':'Rule-based simulation'
   log('identifyIntent',intent,'Classify the message',true,input,provider)
   log('extractRequestDetails',JSON.stringify(fields),'Allow listed fields only',true,input,provider)
-  if(interpreted) notify(s,'Interpreted as '+intent+(Object.keys(fields).length?' ('+Object.values(fields).join(', ')+')':'')+'.','Browser AI')
+  if(interpreted) notify(s,interpreted.note || 'Interpreted as '+intent+(Object.keys(fields).length?' ('+Object.values(fields).join(', ')+')':'')+'.','Browser AI')
   const has=(f:Condition)=>s.faults.includes(f)
   const info=examine(s)
   const assigned=s.delegated?delegate:info.assigned

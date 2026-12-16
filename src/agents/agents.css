@@ -1,3 +1,7 @@
+.agents a { color:#1e4bac; text-decoration:underline }
+.agent-mode.ai-active { background:#f1eafd;color:#5a2aa1 }
+.agent-mode svg { width:18px }
+.mode-info p { margin:0 0 10px }
 .agents { font-size: 13px; overflow-wrap: anywhere }
 .agents h1 + p { font-size: 14px }
 .agent-card { padding: 18px; min-width: 0 }
