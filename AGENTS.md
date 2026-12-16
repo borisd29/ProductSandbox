@@ -8,7 +8,8 @@ Help teams validate product decisions before engineering begins.
 - Write all UI copy in English. Explain changes to the owner in Bulgarian.
 - Keep ScopeShift calculations pure and test capacity boundaries and scenario comparisons.
 - Maintain accessible contrast, keyboard navigation and responsive layouts.
-- v0.2 includes ScopeShift and SpecProof. Keep Agent Scenarios, RoleView, PolicyPatch and Decision Log out of this milestone.
+- v0.3 includes ScopeShift, SpecProof and Agent Scenarios. Keep RoleView, PolicyPatch and Decision Log out of this milestone.
+- Simulation is the default. Keep business decisions deterministic, require explicit confirmation and never download model assets without consent. Use only synthetic business data.
 - Preserve existing local data. SpecProof coverage measures applicable scenarios only. Requirements warnings must never change release scope.
 - Run npm test and npm run build before delivery. Update README when startup instructions change.
 

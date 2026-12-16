@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+const Agents = lazy(()=>import('./agents/Agents'))
 import { Box, BookOpen, Calculator, Check, ChevronDown, ChevronRight, CircleCheck,
   CircleHelp, FileCheck2, GitCompare, Layers, ListChecks, Menu, Pencil,
   Plus, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert,
@@ -32,7 +33,7 @@ function Gauge({ percent }: { percent: number }) {
 
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
 const future = [
-  [Workflow, 'Agent Scenarios'], [Users, 'RoleView'],
+  [Users, 'RoleView'],
   [ShieldCheck, 'PolicyPatch'], [BookOpen, 'Decision Log'],
 ] as const
 
@@ -51,11 +52,13 @@ export default function App() {
   const { scenarios, items, active } = data
   const scenario = scenarios[active]
   const [proof, setProof] = useState(false)
+  const [agentPage, setAgentPage] = useState(false)
   const [featureId, setFeatureId] = useState<number>()
   const [lastIncluded, setLastIncluded] = useState<number>()
   const feature = items.find(i => i.id === featureId) ?? items[0]
   const gaps = needsReview(items, scenario.scope)
   function navigate(toProof: boolean, id?: number) {
+    setAgentPage(false)
     if (id !== undefined) setFeatureId(id)
     setProof(toProof)
     setMenu(false)
@@ -158,7 +161,8 @@ export default function App() {
       <div className="brand"><span><Box size={23} strokeWidth={2.2}/></span>ProductSandbox</div>
       <nav>
         <div className="eyebrow">Workspace</div>
-        <button className={'navlink' + (!proof ? ' current' : '')} aria-current={!proof ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
+        <button className={'navlink' + (!proof&&!agentPage ? ' current' : '')} aria-current={!proof&&!agentPage ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
+        <button className={'navlink' + (agentPage?' current':'')} aria-current={agentPage?'page':undefined} onClick={()=>{navigate(false);setAgentPage(true)}}><Workflow/> Agent Scenarios</button>
         <button className={'navlink' + (proof ? ' current' : '')} aria-current={proof ? 'page' : undefined} onClick={() => navigate(true)}><FileCheck2/> SpecProof</button>
         <div className="eyebrow mt-8">Coming soon</div>
         {future.map(([Icon, name]) => <div key={name} className="navlink"><Icon/>{name}<LockKeyhole className="ml-auto" size={13}/></div>)}
@@ -173,14 +177,14 @@ export default function App() {
       <header>
         <button className="icon desktop" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeft/></button>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
-        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{proof ? 'SpecProof' : 'ScopeShift'}</strong>
+        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{agentPage?'Agent Scenarios':proof ? 'SpecProof' : 'ScopeShift'}</strong>
         <div className="ml-auto flex items-center gap-2 text-xs">
           {saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
-        {proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+        {agentPage ? <Suspense fallback={<p>Loading workspace…</p>}><Agents/></Suspense> : proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
           save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
           <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
@@ -378,8 +382,8 @@ export default function App() {
         </div>
       })}
     </Dialog>}
-    {modal === 'help' && <Dialog title={proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
-      {proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
+    {modal === 'help' && <Dialog title={agentPage?'Agent Scenarios quick guide':proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
+      {agentPage?<p>Choose an agent and a synthetic test role. Try a suggested message or edit the request. Submit and confirm as Employee, then switch to the assigned reviewer if required. Use Simulation controls to inject failures. Restart keeps the previous conversation in history.</p>:proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
     </Dialog>}
   </div>
 }
