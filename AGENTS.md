@@ -1,0 +1,14 @@
+# ProductSandbox
+
+Help teams validate product decisions before engineering begins.
+
+- Use React, TypeScript, Vite, Tailwind CSS and Lucide. Keep dependencies small.
+- Run entirely in the browser. Use localStorage for persistence and synthetic data for demos.
+- No paid services, API keys, backend, authentication, external database or mandatory runtime costs.
+- Write all UI copy in English. Explain changes to the owner in Bulgarian.
+- Keep ScopeShift calculations pure and test capacity boundaries and scenario comparisons.
+- Maintain accessible contrast, keyboard navigation and responsive layouts.
+- Keep SpecProof, Agent Scenarios, RoleView, PolicyPatch and Decision Log out of this milestone.
+- Run npm test and npm run build before delivery. Update README when startup instructions change.
+
+- Reuse src/Dialog.tsx for all new dialogs. Clicking or tapping outside must dismiss overlays without submitting changes. Keep Escape and the close button available.
