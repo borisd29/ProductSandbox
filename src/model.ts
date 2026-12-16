@@ -5,6 +5,7 @@ export const units = { points: 'Story points', days: 'Man-days', hours: 'Man-hou
 export type Unit = keyof typeof units
 export const hoursPerDay = 8
 export type Item = {
+  proposal?: string
   spec?: Requirements
   id: number
   customKey?: string

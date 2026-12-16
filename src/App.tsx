@@ -18,11 +18,15 @@ const key = 'productsandbox.scopeshift.v1'
 function load() {
   try {
     const raw = localStorage.getItem(key)
-    if (!raw) return { data: {...demo, items: seedExamples(demo.items)}, blocked: false }
+    if (!raw) return { data: {...demo, items: initializeItems(demo.items)}, blocked: false }
     const data = restoreWorkspace(JSON.parse(raw))
-    if (data) return { data: {...data, items: seedExamples(data.items)}, blocked: false }
+    if (data) return { data: {...data, items: initializeItems(data.items)}, blocked: false }
   } catch { /* Leave unreadable storage untouched. */ }
   return { data: demo, blocked: true }
+}
+
+function initializeItems(items:Item[]) {
+  return seedExamples(items).map(i=>!i.spec?i:{...i,spec:{...i.spec,criteria:i.spec.criteria.map((c,index)=>({...c,id:c.id??i.id+'-'+index}))}})
 }
 
 function Gauge({ percent }: { percent: number }) {
@@ -184,7 +188,7 @@ export default function App() {
       </header>
       <main>
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
-        {agentPage ? <Suspense fallback={<p>Loading workspace…</p>}><Agents/></Suspense> : proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+        {agentPage ? <Suspense fallback={<p>Loading workspace…</p>}><Agents data={data} change={setData} navigate={navigate}/></Suspense> : proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
           save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
           <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
@@ -343,7 +347,7 @@ export default function App() {
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
       <p>This will replace all backlog items, requirements and scenarios with the original demo. This action cannot be undone.</p>
-      {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:seedExamples(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
+      {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
       <p className="mb-3">Differences are relative to {scenario.name}. Effort differences appear only for fully estimated plans using the same unit.</p>

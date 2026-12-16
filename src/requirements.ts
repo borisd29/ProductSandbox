@@ -16,7 +16,7 @@ export type Category = keyof typeof categories
 export const categoryIds = Object.keys(categories) as Category[]
 export const storyFields = { role: 'As a', goal: 'I want', benefit: 'So that' }
 export const steps = ['given', 'when', 'then'] as const
-export type Criterion = Record<typeof steps[number], string> & { verified: boolean }
+export type Criterion = Record<typeof steps[number], string> & { verified: boolean; id?:string; proposal?:string }
 export type Assessment = { status: 'covered' | 'missing' } | { status: 'excluded'; reason: string }
 export type Requirements = {
   story: Record<keyof typeof storyFields, string>

@@ -5,6 +5,19 @@ import { blankRequirements, categories, categoryIds, filled, review, steps, stor
   type Assessment, type Category, type Criterion, type Requirements } from './requirements'
 import { Dialog } from './Dialog'
 import './spec.css'
+import { readLocal } from './agents/storage'
+import type { Report } from './agents/scenarios'
+
+function Related({item}:{item:Item}) {
+  const [links]=useState(()=>readLocal<Report[]>('reports',[],Array.isArray).value.flatMap(r=>
+    Array.isArray(r?.results)?r.results.filter(x=>x?.config?.feature===item.id):[]).slice(0,5))
+  if(!links.length)return null
+  return <section className="proof-card"><h2>Agent evaluations</h2>
+    {links.map((r,i)=><p key={i}>{r.passed?'Pass':'Fail'} — {String(r.config.name)}. {String(r.actual)}
+      {r.config.criterion?' / '+(item.spec?.criteria.find(a=>a.id===r.config.criterion)?.then||'Criterion unavailable'):''}</p>)}
+    <small>Latest linked simulation tests. Review examples in Evaluation Lab.</small>
+  </section>
+}
 
 export function SpecGuide() {
   return <div className="grid gap-3">
@@ -79,7 +92,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2><CheckCheck/>Acceptance criteria</h2>
               <button className="compact primary" onClick={() => {
-                save({...spec, criteria:[...criteria, {given:'', when:'', then:'', verified:false}]})
+                save({...spec, criteria:[...criteria, {id:crypto.randomUUID(),given:'', when:'', then:'', verified:false}]})
                 requestAnimationFrame(() => jump('criterion-' + criteria.length))
               }}><Plus/>Add criterion</button>
             </div>
@@ -124,6 +137,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
           </section>
         </div>
         <div className="proof-side">
+          <Related key={item.id} item={item}/>
           <section className="proof-card">
             <h2>Requirements readiness</h2>
             <div className="score" aria-live="polite">

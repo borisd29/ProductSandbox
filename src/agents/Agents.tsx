@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMode } from './Mode'
 import { turn } from './hybrid'
+import { Builder, uid } from './Builder'
+import { Lab, type Product } from './Lab'
+import { eventFor, evaluate, prepare, run, validateScenario, type Report, type Scenario } from './scenarios'
 import { notify } from './engine'
 import { Dialog } from '../Dialog'
 import { agents, company, roles } from './world'
@@ -14,7 +17,28 @@ function valid(s:Session){
   return Object.hasOwn(agents,s.agent)&&states.includes(s.state)&&roles.includes(s.role)&&!!s.fields&&!!s.rules&&
     [s.done,s.messages,s.log,s.faults].every(Array.isArray)
 }
-export default function Agents(){
+export default function Agents(product:Product){
+  const [stored]=useState(()=>readLocal<Scenario[]>('custom',[],list=>Array.isArray(list)&&list.every(c=>!validateScenario(c))))
+  const [history]=useState(()=>readLocal<Report[]>('reports',[],list=>Array.isArray(list)&&list.every(r=>Array.isArray(r.results)&&r.results.every(x=>x.config&&Array.isArray(x.actions)&&Array.isArray(x.errors)&&!validateScenario(x.config)))))
+  const [custom,configure]=useState(stored.value)
+  const [reports,record]=useState(history.value)
+  const [storageError,storageWarn]=useState(false)
+  const [script,scriptSet]=useState<{c:Scenario;index:number}>()
+  function save(list:Scenario[]){
+    configure(list)
+    if(stored.blocked||!writeLocal('custom',list))storageWarn(true)
+  }
+  function execute(cases:Scenario[]){
+    const results=cases.map(c=>evaluate(c,run(c)))
+    const list=[{id:uid(),when:new Date().toISOString(),results},...reports]
+    record(list)
+    if(history.blocked||!writeLocal('reports',list))storageWarn(true)
+    view('Evaluation Lab')
+  }
+  function rehearsal(c:Scenario){
+    launch(prepare(c,'REQ-'+uid()))
+    scriptSet({c,index:0})
+  }
   const [initial]=useState(()=>readLocal('sessions',[fresh()],list=>Array.isArray(list)&&list.length>0&&list.every(valid)))
   const [sessions,set]=useState(initial.value)
   const [blocked,block]=useState(initial.blocked)
@@ -48,13 +72,16 @@ export default function Agents(){
     }catch{if(epoch.current===token)mode.failed('Please retry your last message.')}
     finally{if(token===epoch.current){lock.current=false;work(false)}}
   }
-  function launch(session:Session){set(list=>[session,...list.filter(old=>old.id!==session.id)]);view('Playground')}
+  function launch(session:Session){scriptSet(undefined);set(list=>[session,...list.filter(old=>old.id!==session.id)]);view('Playground')}
   return <div className="agents">
     <div className="heading"><h1>Agent Scenarios</h1><p>Test decisions and handoffs at {company}. All company data is synthetic.</p></div>
     {mode.panel}
     <p className="agent-disclosure">Business actions in this workspace are simulated. Browser AI processes language locally and does not perform real enterprise transactions.</p>
     {(blocked||error)&&<p className="warning">Session storage unavailable or full. Export before leaving. Older data has been preserved.</p>}
-    <div className="agent-tabs">{['Playground','Activity log'].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>view(t)}>{t}</button>)}</div>
+    {(stored.blocked||history.blocked||storageError)&&<p className="warning">Scenario or report storage is unreadable or full. Changes may be temporary. Export results before leaving.</p>}
+    <div className="agent-tabs">{['Playground','Activity log','Scenario Builder','Evaluation Lab'].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>view(t)}>{t}</button>)}</div>
+    {tab==='Scenario Builder'?<Builder data={product.data} custom={custom} save={save} launch={rehearsal} evaluate={c=>execute([c])}/>:
+    tab==='Evaluation Lab'?<Lab {...product} reports={reports} custom={custom} execute={execute} replay={rehearsal}/>:<>
     <fieldset disabled={busy} className="agent-toolbar">
       <label>Agent<select value={s.agent} onChange={e=>launch(fresh(e.target.value))}>{Object.entries(agents).map(([k,t])=><option key={k} value={k}>{t.name}</option>)}</select></label>
       <label>Test role<select value={s.role} onChange={e=>act({role:e.target.value as RoleChoice})}>{roleOptions}</select></label>
@@ -64,10 +91,21 @@ export default function Agents(){
       <label><input type="checkbox" checked={instant} onChange={e=>setInstant(e.target.checked)}/> Instant mode</label>
     </fieldset>
     {!!s.faults.length&&<p className="warning mb-3">Active conditions — {s.faults.join(', ')}</p>}
+    {script&&<div className="unit-note agent-row mb-3">
+      <strong>{script.c.name}</strong>
+      {script.index<script.c.script.length?<button className="compact" disabled={busy} onClick={()=>{
+        const event=eventFor(script.c.script[script.index])
+        if('text' in event)void send(event.text)
+        else act(event)
+        scriptSet({...script,index:script.index+1})
+      }}>Step {script.index+1} — {script.c.script[script.index]}</button>:<span>Script finished. Expected {script.c.expected}.</span>}
+      <button className="guide-link" disabled={busy} onClick={()=>rehearsal(script.c)}>Reset scenario</button>
+    </div>}
     {tab==='Playground'?<Play key={s.id} session={s} act={act} send={send} busy={busy} stop={()=>mode.stop('Generation stopped. Simulation Mode is active.')}/>:<Activity session={s}/>}
+    </>}
     {reset&&<Dialog title="Reset simulated sessions?" close={()=>ask(false)}>
       <p>Remove all agent conversations and restore the synthetic starting state? Product data and evaluation reports are separate.</p>
-      <footer><button onClick={()=>ask(false)}>Cancel</button><button className="danger" onClick={()=>{set([fresh()]);block(false);ask(false)}}>Reset sessions</button></footer>
+      <footer><button onClick={()=>ask(false)}>Cancel</button><button className="danger" onClick={()=>{scriptSet(undefined);set([fresh()]);block(false);ask(false)}}>Reset sessions</button></footer>
     </Dialog>}
   </div>
 }
