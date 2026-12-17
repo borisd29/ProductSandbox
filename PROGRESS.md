@@ -1,91 +1,52 @@
-# ProductSandbox v0.9 — Professional Product Experience
+# ProductSandbox engineering notes
 
-## Състояние за продължаване
+## Current state
 
-### Общо меню за работните пространства и примерите
+The v1.0 release candidate keeps the eight product screens and Quick Guide. The working version before final review is preserved in local checkpoint `0c465c6`. The initial review passed 73 tests and the production build. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for the final results and outstanding checks. No publication or deployment was performed. Earlier changes are summarized in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
-- Бутонът с активното име горе вдясно отваря **Workspaces**. Смяната на пространство и управлението на демо данните вече са само там. Потвърждението посочва засегнатото пространство. При липса на примери остава само възстановяването им. Незавършен импорт и временни What-if промени блокират изтриването и нулирането.
-- Минаха всичките 73 теста и производствената компилация. В Edge са проверени 8 екрана при 9 размера, затваряне отвън и с Escape, фокус, превключване, изтриване, презареждане и възстановяване в отделен профил. Проверени са също запазването на ръчни и импортирани задачи, защита на незавършен импорт, отмяна на импорт, CSV и XLSX файлове, обновяване, приоритизация и прехвърляне към ScopeShift. Няма оставащи задачи по менюто.
+On resumption, read AGENTS.md, check the working tree and preserve changes. Use an isolated browser profile for tests. The project owner controls licensing and publication.
 
-### Последна проверка на подредбата
+## Release review changes
 
-- Уеднаквени са заглавията и действията на осемте екрана, отстоянията, контролите и цветовете за приоритет. На тесни екрани задачите са в компактни редове с отделно място за всяка оценка. В диалозите заглавието и бутоните за потвърждение остават видими при превъртане.
-- ScopeShift подравнява показателите и предлага **View selected items**. SpecProof групира навигацията при избраната задача. В Smart Import има компактен и разгънат преглед на текстовете в първите редове.
-- `npm.cmd test` премина с 73 от 73 успешни теста. TypeScript и продукционната компилация преминаха успешно. Новата незадължителна проверка `tests/layout.browser.mjs` премина в Edge за 8 екрана при 9 размера от 320 × 680 до 1920 × 1080. Проверени са още отваряне и затваряне на прозорци, филтриране на активния план, импорт, повторен импорт, отмяна, оценяване, SpecProof, експорт, презареждане и списък с 5000 синтетични задачи. Няма промени в запазените данни и правилата за изчисление. Остават проверките на физически устройства и с екранен четец.
+- Corrected the import timestamp to reflect confirmation. Keep source identity when changing the delimiter, encoding or header row. Ignore stale worker failures. Reuse normalized headers during column comparison.
+- Added backup checks for release references, requirements, import metadata and scoring settings. Checked the recovery screen, simulated storage failure, retry and an aborted import transaction.
+- Fixed the per-framework Review later filter. Guarded extreme numeric ranges and preserved exact decimal confidence conversion. Added independent reference calculations and regression tests.
+- Aligned capacity suggestions with the selected descendant rule, including skipped groups. Report unresolved parent and epic references. Explain missing value scores and avoid displaying a calculation with a zero denominator.
+- Reduced repeated selection lookups in release comparisons. Scoped the workspace menu styling and labeled manual import groups. Checked controls at desktop and mobile widths.
+- Removed unused imports and obsolete proposal type fields. Enabled unused symbol checks. Replaced developer-specific setup instructions with portable English documentation and expanded local file exclusions.
 
-Последната локална контролна точка преди промените е `6ae82ea`. Изходната версия премина 62 теста и продукционна компилация. Промените по v0.9 са в работната папка. Няма публикуване или промени по отдалечено хранилище. При нова сесия първо провери `git status --short`, тази секция и AGENTS.md. Запази незаписаните в Git промени.
+## Architecture and data boundaries
 
-### Реализирано
+`src/App.tsx` owns navigation, project state and shared dialogs. `src/Overview.tsx` links to the active release, missing inputs, requirements gaps and import activity. PriorityLab and the import screens load on demand. No runtime model or API service is required.
 
-- Фаза 1 обхваща прегледа, локалната контролна точка, компактното меню с икони, избора на проект, фокуса на прозорците и общите стилове на таблиците.
-- Фаза 2 свързва Overview с реалните липси, последния импорт и конфликтите. Product Backlog има групова редакция с преглед, филтри за произход и страници от 50 реда. PriorityLab пази видими задачата и резултата при широк екран. SpecProof има преки връзки към полета, критерии, покритие и задачата в списъка.
-- Всички планове и прегледи използват еднакво правило за усилието. Избраната подзадача замества оценката на родителя, включително през междинни нива. Общият брой и бизнес стойността отчитат избраните записи. Проверявай отделно дали ползите им се припокриват. Липсващи, двусмислени и циклични зависимости изискват преглед. При циклична йерархия няма надежден ред на нивата и оценките остават видими за ръчна проверка.
-- Фаза 3 подобрява прегледа преди импорт, дублираните заглавия и идентификатори, локалния приоритет Unassigned, разчитането на празни Excel клетки, историята и шаблоните. Датата за последно ползване е налична след потвърден импорт със съответния шаблон. При частична отмяна се показва броят защитени записи.
-- Фаза 4 добавя 24 синтетични задачи за портал за служители при нов или изрично нулиран демо проект. Обикновеният проект запазва своите 12 първоначални примера. Добавени са четири файла с общи ESS идентификатори и Quick Guide с 10 стъпки. Подробен маршрут за тест има в README.md.
-- Фаза 5 включва проверка на грешки при запис, повторен опит, достъп до резервно копие, клавиатура и адаптивна подредба. PriorityLab и Smart Import се зареждат при отваряне. Главният JavaScript файл е 360,03 kB (117,41 kB gzip) спрямо 415,63 kB (134,20 kB gzip) преди работата. Това са размери на основния файл от Vite. Отделните файлове на страниците и работният процес за парсване се зареждат според нуждата.
+`src/model.ts` separates permanent numeric IDs from editable display keys. Selections refer to permanent IDs. Requirements live on each item. Story points and hours are separate optional fields. One man-day equals eight man-hours. Calculations use scaled integers to handle fractional estimates. A missing estimate stays unknown and results in a partial load.
 
-### Проверки и оставаща подготовка
+`src/schema.ts` defines source metadata, settings, templates, history and a source-scoped relationship index. Missing or ambiguous references remain visible. Explicit blocking fields supply directed dependencies. Generic links remain informational. The hierarchy pass processes leaves first. Only the lowest selected descendants contribute effort. Cycles require manual review.
 
-- `npm.cmd test` премина с 73 успешни теста, 0 неуспешни и 0 пропуснати. `npm.cmd run build` премина с проверка на TypeScript и продукционна компилация. Няма конфигурирана lint команда.
-- Локална автоматизация в Edge с отделни профили. Изтегляне на четирите файла, импорт на CSV и XLSX, преглед на custom fields, повторен импорт, шаблон, отмяна, защита на чернови, шестте метода, RICE 512 за ESS-21, сравнение, временни промени, добавяне към релийз, предупреждение за ESS-22, промяна на покритие, експорт и презареждане. Проверени са още групова редакция, меню, Escape, връщане на фокуса, клик извън прозорец, закрепени колони и изчистване и възстановяване на демонстрационни данни.
-- Проверени са осемте екрана при 1280 × 720, 1366 × 768, 1440 × 900, 1920 × 1080, 1024 × 576 и 360 × 740. Отделен профил с коефициент 1,25 и 1092 × 614 CSS пиксела. Няма хоризонтално преливане на страницата. Широките таблици имат собствено превъртане.
-- Проверени са CSV с 5000 синтетични записа, редактиране и презареждане, старо хранилище, повреден запис, възстановяване от JSON, симулиран отказ за запис с QuotaExceededError и повторен опит. В проверените потоци не бяха отчетени грешки в конзолата или външни заявки.
-- Преди публична версия остават реални анонимизирани Jira експорти и сложни настолни Excel книги, допълнителни браузъри и физически устройства, реална запълнена квота и проверка с екранен четец. Няма оценка за съответствие с WCAG. Разрешаването на зависимости е ограничено до подадените връзки и еднозначните идентификатори. Едновременна редакция от няколко раздела няма автоматично сливане.
+`src/database.ts` stores version 1 records in the IndexedDB database `productsandbox.workspace`, object store `projects`. Keys `main` and `demo` are independent. If the main record is absent, the loader checks the legacy localStorage key. It leaves the legacy copy intact. A per-tab session journal can recover a newer pending ordinary edit after page hide. An unconfirmed import never enters that journal. Wait for save confirmation, particularly on large projects. Concurrent editing across tabs has no merge protocol.
 
----
+`src/backup.ts` validates project structure before replacement or use. Backups include planning settings, mapped data, releases, requirements, templates and history. Treat them as sensitive. The application cannot recover deleted browser data without a backup.
 
-## Архив на v0.3 — PriorityLab и Smart Import
+`src/demoData.ts` tags built-in items and scenarios. Legacy identification requires a matching ID and original title. Imported records and ambiguous renamed records are protected. Deleting examples preserves personal and mixed plans. The last scenario is replaced with an empty plan if necessary. Only an explicit reset restores the original samples in a saved workspace. Key collisions are resolved without overwriting existing records.
 
-## Подобрения в използваемостта
+## Import and reconciliation
 
-- Премахнати са Copilot, управлението на модела, WebLLM и свързаните зависимости. Запазени са схемата на проектите, резервните копия и локалните правила за оценки. Импортът продължава да използва отделен работен процес за файлове.
-- Overview показва реалния капацитет на активния сценарий, входните данни за избрания метод и пропуските в изискванията. Преките връзки отварят съответния изглед. В навигацията има пояснения и бърза помощ по страници.
-- Добавени са филтри за липси, сортиране, брояч на резултатите, съобщения при промяна на обхвата и преход между непроверени задачи. Smart Import пази историята на посетените стъпки. При навигация с незавършени данни или временни промени в PriorityLab се показва потвърждение.
-- След премахването на специфичните за асистента тестове остават 62 теста на основните модули. Продукционната компилация съдържа основното приложение, локален шрифт, стилове и работния процес за импорт.
+`src/files.ts` uses Papa Parse for delimited text and fflate with fast-xml-parser for a limited XLSX subset. `src/parse.worker.ts` isolates file parsing and can be terminated. The file reader checks size, archive entry counts and cell limits. It reads stored cell values and does not evaluate formulas or follow workbook links. CSV export escapes formula-like prefixes. XLSX exports use inline text.
 
-Продуктът използва един общ backlog за Product Backlog, PriorityLab, ScopeShift и SpecProof. Тази версия премахва предишния модул за симулации, неговия модел, работник и тестове, както и навигацията към незавършени модули. Кодът не изтрива старите хранилища. Началното състояние е запазено в локалния Git commit `e81fa00`.
+`src/mapping.ts` normalizes column names and compares aliases, tokens, edit distances, samples and confirmed templates. Confidence labels are heuristics. A numeric Jira custom field ID is installation-specific. Template fingerprints distinguish repeated headers by their occurrence. Inspect the worksheet, header row, delimiter and encoding with each export. Multiple Sprint columns do not establish chronological order.
 
-## Архитектура и данни
+`src/Import.tsx` accepts typed rows, pasted titles, tables and files. `src/importer.ts` computes a preview before committing. Identity includes system and instance. Contradictory matches block an update. A unique unkeyed title can be linked explicitly. The last imported baseline distinguishes local edits from incoming changes. Empty cells leave saved values intact. Updated source criteria start unverified. Edited and verified examples are preserved.
 
-- `src/App.tsx` управлява навигацията, избрания проект, диалозите и общото състояние. `src/Overview.tsx` предоставя директен достъп до ръчно добавяне, импорт и резервни копия. `src/samples.ts` определя отделния проект с 30 синтетични задачи, примерните файлове и общия шаблон.
-- `src/model.ts` пази Item с неизменен числов id, редактируем видим код и отделни точки, часове, приоритет, бизнес стойност и изисквания. Връзките в сценариите използват числовия id. Непопълнените оценки остават неопределени. Обобщението показва известната стойност. Часовете се преобразуват в дни при 8 часа на ден. Story points остават отделна величина с точност до две цифри след десетичната запетая.
-- `src/schema.ts` съдържа речника на допълнителните полета. Item.info запазва подадените ключове, метаданни, текстове, оценки и допълнителни полета. Стойностите на повторяемите колони се пазят разделени с нов ред. Item.origin съдържа източник, инстанция, партида, дата, съответствие между колони и полета, входни стойности от включените колони и последна основа за сравнение. Локална промяна се разпознава чрез сравнение с тази основа.
-- `src/database.ts` записва проекта с версия 1 в IndexedDB, база `productsandbox.workspace`, хранилище `projects`. Записите `main` и `demo` са независими. При първоначално отваряне се чете и проверява предишният ключ `productsandbox.scopeshift.v1` в localStorage, без да се премахва. Избраният проект се помни отделно. При презареждане в хода на обикновена редакция временно копие в sessionStorage помага за възстановяването в същия раздел, ако има свободно място.
-- Проектните JSON копия включват списъка, настройките, плановете, шаблоните и историята. Направи копие преди голям импорт. Използвай един активен раздел за редакция. Няма синхронизация между раздели или устройства. Няма автоматично изпращане на файлове към външна услуга.
+Confirmation saves one workspace in an IndexedDB transaction. History records counts, the previous state of changed items and a non-cryptographic change fingerprint. Undo protects later edits and release selections on newly created items. The original workbook is not archived. The selected columns, mappings and source labels may contain sensitive text.
 
-## Импорт
+## Decision logic
 
-`src/files.ts` използва [Papa Parse](https://www.papaparse.com/docs) 5.7.2 за текстови таблици и [fflate](https://github.com/101arrowz/fflate) 0.8.4 с [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) 5.12.1 за ограничен набор от XLSX елементи. Трите пакета са с лиценз MIT според проверените метаданни на npm. `src/parse.worker.ts` изолира разчитането на файлове. Показва се индикатор за работа с възможност за прекъсване. Временните файлове не се записват в проекта. Формулите не се изпълняват, използват се записани резултати. В CSV експорта опасните начални символи се неутрализират, а в XLSX се записва текст.
+`src/scoring.ts` evaluates all six frameworks. Incomplete inputs have no final score. Numeric ties use competition ranks such as 1, 1, 3. MoSCoW and Value vs Effort assign categories. The coverage recommendation chooses the first method with the highest number of complete items. `src/PriorityLab.tsx` and `src/LabTools.tsx` manage tables, charts, model settings, simulations, comparisons, exports and release previews. Applying a simulation transfers selected rows and shared settings.
 
-`src/mapping.ts` нормализира имената на колоните и ползва известни синоними, сходство на думи, разстояние между низове, примерни стойности и шаблони. Увереността е евристична категория. Числов Jira идентификатор на потребителско поле няма универсално значение. Отпечатъкът използва нормализирани заглавия и поредност на повторенията. Шаблоните пазят настройки за разчитане, филтри и преобразувания. Автоматичното прилагане за сходна структура е ограничено до посочен източник. Провери разделителя, кодировката, листа и заглавния ред при всеки файл.
+The optional release filter considers items in priority order, includes their blockers and rolls back an unsuccessful group. It is a heuristic. Exact global optimization is outside scope. ScopeShift retains the final decision and displays missing estimates, overload and unresolved references.
 
-`src/Import.tsx` поддържа и ръчна форма, поставяне на таблица и списък от заглавия. `src/importer.ts` изчислява прегледа преди потвърждение. Съпоставянето използва система и инстанция с Issue ID, ключ или External ID. Противоречиви идентификатори блокират реда. Заглавие само по себе си не води до актуализация. При еднозначно съвпадение на задача без външен ID потребителят може да избере връзката ръчно. Локалните стойности се сравняват с последния импорт. Липсващите полета не изчистват съществуващите. Входящите критерии остават непроверени. Запазват се редактираните и вече проверени примери.
+`src/requirements.ts` calculates coverage independently of scoring. `src/SpecProof.tsx` prioritizes exact key matches and supports keyboard selection. Exclusions can have optional notes. Editing an example clears its verification. Incomplete stories or examples still prompt review even with full checklist coverage.
 
-Потвърждението записва целия проект в една транзакция. Историята съдържа резултатите, предишните версии само на засегнатите задачи и контролна стойност за състоянието след импорта. При отмяна задачите с последващи промени или ново участие в издание се защитават. Оригинални файлове не се архивират. Съдържанието на избраните колони и стойностите в шаблоните могат да са чувствителни.
+## Remaining verification
 
-## Приоритизация
-
-`src/scoring.ts` реализира шестте метода и обща проверка за готовност. Липсващите данни не получават оценка. Подреждането е по резултат за целия проект с еднакви позиции при равенство, например 1, 1, 3. MoSCoW и матрицата са категории. При MoSCoW таблицата обяснява какво означава изборът за текущото издание. Препоръката по покритие ползва броя напълно оценими задачи, като при равенство избира първия метод в списъка.
-
-`src/PriorityLab.tsx` и `src/LabTools.tsx` управляват настройките, таблицата, експортите, сравненията, матрицата, групите и симулацията. What-if пази отделно временно състояние. Прилагането прехвърля само избраните редове и общите настройки. Проверката на SpecProof е независима. Капацитетната препоръка добавя известните блокиращи зависимости преди кандидатите, отхвърля групи без достатъчен капацитет или оценки и не премахва избрани задачи. Потребителят контролира отчитането на родители и деца. Обикновените връзки не се приемат за блокиращи.
-
-## Демо данни, изисквания и издания
-
-- `src/demoData.ts` разпознава примерните задачи и планове в старите проекти и ги маркира при следващия запис. При неясен произход пази задачите. Прегледът за изтриване и възстановяване работи само в активния проект. Импортите, смесените планове и личните задачи се запазват. Празният проект има работещ сценарий. Конфликтите с лични кодове и имена се решават чрез промяна на примерите.
-- В SpecProof търсенето по заглавие, код и импортиран ключ подрежда точните съвпадения по код първи. В Edge са проверени избор с мишка, клавиатура и симулирано докосване при 360 пиксела, както и запазване на редакциите при смяна на задача.
-- В SpecProof изборът Not applicable се записва веднага. Обосновката е по избор и няма влияние върху оценката. Формите и полетата за писане имат изключено автоматично попълване.
-- Прегледът в PriorityLab разделя вече включените задачи от новите, показва натоварването преди и след промяната и обяснява пропуските. При изцяло дублиран избор предлага смяна на сценария или затваряне.
-
-## Проверки
-
-- Всички 62 теста преминаха успешно с `npm.cmd test`. Продукционната компилация с `npm.cmd run build` също премина успешно.
-- Автоматизираните проверки в Edge включват изтриване и възстановяване на примерите в двата проекта, запазване на лична задача в издание, избор на Not applicable без причина, добавяне и изчистване на бележка, смесен избор и смяна на целевото издание при дублирани задачи.
-- В автоматизиран Microsoft Edge с отделни тестови данни са проверени ръчни задачи, обикновен списък, поставяне на таблица, конфликтни колони, CSV и XLSX файлове, повторен импорт, промяна на Jira ключ при същия ID, запазване на ръчно редактирана оценка, шаблон, отмяна и връзка към SpecProof.
-- Проверени са още RICE с резултат 400, временна промяна до 200 и отказ от нея, сравнение, преглед на капацитета и добавяне в ScopeShift, настройки на шестте метода, отделен демо проект, стар формат, резервно копие, възстановяване и презареждане. Проверена е ширината на основните страници при 360 пиксела. По тези маршрути не са наблюдавани външни заявки.
-
-## Ограничения и следващи проверки
-
-1. Лимитите за файлове са 5 MB, 5001 реда с включен заглавен ред, 150 колони, 200 000 клетки и 50 000 знака в клетка. XLSX има лимит 24 MB разгънати данни и 1000 записа. Разчитането на файл се прекратява след 30 секунди. Анализът на съпоставянията и проверките след разчитане се изпълняват на основната нишка.
-2. Стар XLS, защитени или криптирани книги, външни връзки, изпълнение на формули и възстановяване на оформлението не се поддържат. Проверявай форматираните идентификатори с водещи нули, локалните дати и единиците. Файловете Windows-1251 може да изискват ръчен избор.
-3. Подредбата на повтарящите се спринтове не доказва хронология. Зависимостите се разпознават само от еднозначно насочени полета. Капацитетната препоръка не гарантира оптимално решение. Undo в таблицата е за последната промяна. Черновите на съветника и What-if не се пазят след напускане.
-4. Предстои проверка с анонимизирани реални експорти от различни Jira конфигурации, по-сложни книги от настолен Excel, максимални файлове, ограничена квота и интерактивен Chrome. Не е правен пълен одит с екранен четец.
+Use the [release checklist](RELEASE_CHECKLIST.md) for browser coverage and limitations. Further work includes physical devices, assistive technologies, additional browsers, real quota exhaustion and complex desktop workbooks with approved synthetic records. Do not use identifiable employer data in a public demonstration.

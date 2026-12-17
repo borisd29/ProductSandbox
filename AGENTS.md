@@ -9,7 +9,8 @@ Help teams validate product decisions before engineering begins.
 - Keep ScopeShift calculations pure and test capacity boundaries and scenario comparisons.
 - Maintain accessible contrast, keyboard navigation and responsive layouts.
 - Keep the product free of AI runtimes and model downloads. Explain calculations in plain English, show users what to do next, and protect unfinished imports and temporary scoring edits.
-- The v0.9 scope is frozen. Keep Overview, Product Backlog, PriorityLab, ScopeShift, SpecProof, Smart Import, Import History, Mapping Templates and Quick Guide. No placeholder modules.
+- The v1.0 scope is frozen. Keep Overview, Product Backlog, PriorityLab, ScopeShift, SpecProof, Smart Import, Import History, Mapping Templates and Quick Guide. No placeholder modules.
+- Keep maintained documentation, code comments and tests in English. Preserve multilingual import aliases, Unicode samples and parser fixtures.
 - Preserve existing local data. SpecProof coverage measures applicable scenarios only. Requirements warnings must never change release scope.
 - Run npm test and npm run build before delivery. Keep README and PROGRESS.md current.
 - Reuse src/Dialog.tsx for all new dialogs. Clicking or tapping outside must dismiss overlays without submitting changes. Keep Escape and the close button available.

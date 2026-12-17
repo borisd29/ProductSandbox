@@ -3,7 +3,7 @@ import {useEffect,useMemo,useState} from 'react'
 import {ArrowUpDown,SlidersHorizontal, Search} from 'lucide-react'
 import {Dialog} from './Dialog'
 import {itemKey,type Item,type Workspace} from './model'
-import {get,groups,names,put,type Props,type Preferences} from './schema'
+import {get,names,type Props} from './schema'
 import {review} from './requirements'
 import {csv,download} from './files'
 import {Charts,Configure,guides,ReleaseDialog} from './LabTools'
@@ -72,7 +72,7 @@ export function PriorityLab(props:Props&{incomplete:boolean;focusId?:number}){
       case 'Incomplete':return !!missing.length
       case 'Ready':return !missing.length
       case 'Selected':return selection.has(i.id)
-      case 'Review later':return !!i.reviewLater?.length
+      case 'Review later':return i.reviewLater?.includes(method)
       case 'Requirements gaps':return !review(i.spec).complete
       case 'High priority':return ['High','Critical'].includes(i.priority)
       default:return true

@@ -103,6 +103,10 @@ export function scopeChecks(items:Item[],scope:number[],index=relationIndex(item
     if(!selected.has(item.id))continue
     const name=(get(item,'key')||'#'+item.id)+' '+item.title
     names.set(item.id,name)
+    for(const field of ['parent','epic']){
+      const ref=get(item,field)
+      if(ref&&!resolve(item,ref))conflicts.push(name+' has a missing or ambiguous '+field+' reference ('+ref+').')
+    }
     if(pending.has(item.id))conflicts.push(name+' has a circular parent relationship. Check the hierarchy.')
     let count=0
     for(const ref of new Set(needs.get(item.id))){
@@ -123,5 +127,5 @@ export function scopeChecks(items:Item[],scope:number[],index=relationIndex(item
     else {incoming.delete(child);ready.push(child)}
   }
   for(const id of incoming.keys())conflicts.push(names.get(id)+' is blocked by a circular dependency.')
-  return {excluded,conflicts}
+  return {excluded,conflicts,ancestors,unresolvedParents:pending}
 }

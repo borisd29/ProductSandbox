@@ -37,7 +37,7 @@ function normalize(v:Values,s:Settings,errors:string[],warnings:string[]){
   for(const k of numeric)if(v[k]){
     const raw=v[k].replace(',','.').replace(k==='confidence'?/%$/:/^$/,'')
     let x=Number(raw)
-    if(k==='confidence'&&s.confidence==='Fraction'&&!v[k].endsWith('%'))x*=100
+    if(k==='confidence'&&s.confidence==='Fraction'&&!v[k].endsWith('%'))x=Number(raw+'e2')
     if(!/^\d*\.?\d+$/.test(raw)||!Number.isFinite(x)||x<0||
        k==='points'&&(x>999||Math.round(x*100)/100!==x)||k==='hours'&&(x>9999||Math.round(x*100)/100!==x)||
        k==='value'&&(!Number.isInteger(x)||x<1||x>100)||k==='confidence'&&x>100)
@@ -46,7 +46,7 @@ function normalize(v:Values,s:Settings,errors:string[],warnings:string[]){
   }
   for(const k of ['created','updated','due','target'])if(v[k]){
     const iso=v[k].match(/^(\d{4}-\d\d-\d\d)/)
-    if(!Number.isFinite(Date.parse(v[k]))||iso&&new Date(iso[1]).toISOString().slice(0,10)!==iso[1])errors.push('Invalid '+names[k]+'. Use YYYY-MM-DD.')
+    if(!Number.isFinite(Date.parse(v[k]))||iso&&(!Number.isFinite(Date.parse(iso[1]))||new Date(iso[1]).toISOString().slice(0,10)!==iso[1]))errors.push('Invalid '+names[k]+'. Use YYYY-MM-DD.')
   }
   if(v.remaining||v.original){
     const u=(v.unit||s.unit).toLowerCase()
@@ -172,7 +172,9 @@ function stamp(i:Item){
 }
 export function applyImport(data:Workspace,rows:Result[],o:Options,name:string,template:string,templateId?:string):Workspace{
   if(!rows.length||rows.some(r=>r.errors.length))throw Error('Resolve all errors first.')
-  const changes=rows.filter(r=>r.status==='New'||r.status==='Updated')
+  const changes=rows.filter(r=>r.status==='New'||r.status==='Updated').map(r=>({
+    ...r,item:{...r.item,origin:{...r.item.origin!,date:o.date}}
+  }))
   const added=changes.filter(r=>!r.before).length
   const projects=[...new Set(rows.filter(r=>!r.excluded).map(({item})=>get(item,'project')||get(item,'key').match(/^(.+)-\d+$/)?.[1]).filter((v):v is string=>!!v))]
   const batch:Batch={projects,id:o.batch,date:o.date,name,instance:o.settings.instance,system:o.settings.system,strategy:o.strategy,template,

@@ -1,26 +1,7 @@
-import { restoreWorkspace,validWorkspace,type Workspace } from './model.ts'
-import {review} from './requirements.ts'
-import {methods} from './scoring.ts'
+import {restoreWorkspace,type Workspace} from './model.ts'
+import {checked,fromBackup} from './backup.ts'
+export {fromBackup} from './backup.ts'
 
-export function checked(value:Workspace){
-  if(!validWorkspace(value))throw Error('Invalid workspace. Check IDs, values and estimates.')
-  for(const item of value.items){
-    if(item.spec)review(item.spec)
-    if(item.origin&&(!item.origin.baseline||!item.origin.columns||!item.origin.raw))throw Error('Missing import details.')
-    if(item.info&&Object.values(item.info).some(v=>typeof v!=='string'))throw Error('Invalid item details.')
-  }
-  if(value.templates&&!value.templates.every(t=>Array.isArray(t.headers)&&Array.isArray(t.fields)&&t.settings?.values)||
-    value.batches&&!value.batches.every(b=>Array.isArray(b.changes)&&(!b.projects||Array.isArray(b.projects)))||
-    value.preferences&&(value.preferences.framework&&!methods.includes(value.preferences.framework)||
-      typeof value.preferences.wsjfScale!=='string'||!value.preferences.models.some(m=>m.id===value.preferences?.model&&Array.isArray(m.criteria))))
-    throw Error('Unsupported settings or history.')
-  return value
-}
-export function fromBackup(raw:string){
-  const payload=JSON.parse(raw)
-  if(payload.version!==1||!payload.workspace)throw Error('Unknown backup version.')
-  return checked(payload.workspace)
-}
 const db=new Promise<IDBDatabase>((resolve,reject)=>{
   const req=indexedDB.open('productsandbox.workspace',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('projects')

@@ -41,7 +41,7 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
   const [changes,correct]=useState<Record<number,string[]>>({}),[editing,edit]=useState<number>()
   const [requestedPage,turn]=useState(0),[only,setOnly]=useState(false),[templateName,rename]=useState('')
   const [valuesPage,valuesTurn]=useState(0)
-  const [batch]=useState(uid),[date]=useState(()=>new Date().toISOString())
+  const [batch]=useState(uid)
   const [report,setReport]=useState<Result[]>()
   const unfinished=step!==6&&(step>0||!!paste.trim()||manualRows.some(row=>row.some(v=>v.trim())))
   useEffect(()=>{draftChanged(unfinished);return ()=>draftChanged(false)},[unfinished,draftChanged])
@@ -58,6 +58,7 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
   },[sheet,settings.header])
   const rows=useMemo(()=>sheet?.rows.slice(settings.header+1).map((r,i)=>changes[i]??r)??[],[sheet,settings.header,changes])
   const templates=data.templates??[]
+  const headerKeys=useMemo(()=>fingerprint(headers),[headers])
   const best=useMemo(()=>templateMatch(headers,templates,settings),[headers,data.templates,settings])
   const suggestions=useMemo(()=>suggest(headers,rows,template),[headers,rows,template])
   const collisions=conflicts(fields)
@@ -89,16 +90,19 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
     worker.current=w
     const timeout=setTimeout(()=>{if(worker.current===w){cancel();warn('Analysis timed out. Use a smaller file.')}},30000)
     function finish(){clearTimeout(timeout);cancel()}
-    w.onerror=()=>{finish();warn('Could not read the file. Try a smaller CSV.')}
+    w.onerror=()=>{if(worker.current===w){finish();warn('Could not read the file. Try a smaller CSV.')}}
     w.onmessage=({data})=>{
       if(worker.current!==w)return
       finish()
       if(data.error)warn(data.error)
-      else{setFile(f);analyze(data.book,f.name,'')}
+      else{
+        setFile(f)
+        analyze(data.book,f.name,'','',undefined,f===file?{...blankSettings(),system:settings.system,instance:settings.instance}:undefined)
+      }
     }
     wait('Analyzing file locally…')
     try{const bytes=await f.arrayBuffer();if(worker.current===w)w.postMessage({bytes,xlsx:/\.xlsx$/i.test(f.name),delimiter,encoding},[bytes])}
-    catch{finish();warn('Unable to open this file.')}
+    catch{if(worker.current===w){finish();warn('Unable to open this file.')}}
   }
   function selectSource(){
     try{
@@ -115,7 +119,7 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
     const match=templateMatch(headers,templates,next)
     resetMappings(headers,rows,{...next,values:{},ignore:[]},match?.score>=0.75&&!!next.instance?match.t:undefined)
   }
-  const opts:Options={headers,fields,rows,settings,batch,date,strategy,choices,confirmed}
+  const opts:Options={headers,fields,rows,settings,batch,date:'',strategy,choices,confirmed}
   const results=useMemo(()=>step===6?report??[]:ready&&(step===1||step>=4)?plan(data,opts):[],
     [data,ready,step,report,headers,rows,fields,settings,strategy,choices,confirmed])
   const bad=results.filter(r=>r.errors.length),included=results.filter(r=>!r.excluded)
@@ -130,7 +134,12 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
   async function confirmImport(){
     if(!ready||bad.length||!included.length||busy)return
     wait('Saving locally…')
-    try{await commit(applyImport(data,results,opts,name,template?.name??'',template?.id));setReport(results);jump(6)}
+    try{
+      const confirmedOptions={...opts,date:new Date().toISOString()}
+      await commit(applyImport(data,results,confirmedOptions,name,template?.name??'',template?.id))
+      setReport(results)
+      jump(6)
+    }
     catch(e){warn(String(e))}finally{wait('')}
   }
   function saveTemplate(){
@@ -162,7 +171,7 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
         <small>Only saved cell values are read. Formulas, macros and external links are never run. Convert legacy XLS to XLSX first.</small>
       </div>:mode==='Manual entry'?<>
         <p>Only a title is required. Add one or several work items. Use a stable external ID if you plan to update them later.</p>
-        {manualRows.map((row,n)=><div className="box" key={n}><div className="lab-row"><strong>Work item {n+1}</strong>{manualRows.length>1&&<button onClick={()=>setManual(manualRows.filter((_,i)=>i!==n))}>Remove</button>}</div>
+        {manualRows.map((row,n)=><div className="box" key={n} role="group" aria-labelledby={'manual-'+n}><div className="lab-row"><strong id={'manual-'+n}>Work item {n+1}</strong>{manualRows.length>1&&<button aria-label={'Remove work item '+(n+1)} onClick={()=>setManual(manualRows.filter((_,i)=>i!==n))}>Remove</button>}</div>
           <div className="lab-grid">{[...manual,...(more?extra:[])].map((k,j)=><label key={k}>{k}{k==='Priority'?<select value={row[j]} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}><option value="">Unassigned</option>{priorities.slice(0,-1).map(p=><option key={p}>{p}</option>)}</select>:
           <input autoComplete="off" value={row[j]} maxLength={k==='Title'?500:5000} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}/>}</label>)}</div></div>)}
         <div className="lab-row"><button onClick={()=>setManual([...manualRows,blank()])}><Plus/>Add another item</button><button onClick={()=>expand(!more)}>{more?'Hide':'Show'} additional fields</button></div>
@@ -195,7 +204,7 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
         <label>Source system<select value={settings.system} onChange={e=>identify({...settings,system:e.target.value})}>{['Jira','Spreadsheet','Manual'].map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Source identifier<input autoComplete="off" value={settings.instance} placeholder="e.g. North team Jira" onChange={e=>identify({...settings,instance:e.target.value})}/></label>
         <details><summary>File settings</summary><div className="lab-row">
-        <label>Header row<input autoComplete="off" type="number" min={1} max={sheet?.rows.length} value={settings.header+1} onChange={e=>analyze(book,name,'',settings.sheet,Math.max(0,+e.target.value-1))}/></label>
+        <label>Header row<input autoComplete="off" type="number" min={1} max={sheet?.rows.length} value={settings.header+1} onChange={e=>analyze(book,name,'',settings.sheet,Math.max(0,+e.target.value-1),{...blankSettings(),system:settings.system,instance:settings.instance})}/></label>
         {file&&book.encoding!=='XLSX'&&<>
           <label>Delimiter<select value={book.delimiter} onChange={e=>parseFile(file,e.target.value,book.encoding)}>{Object.entries(delimiters).map(([v,k])=><option key={k} value={v}>{k}</option>)}</select></label>
           <label>Encoding<select value={book.encoding} onChange={e=>parseFile(file,book.delimiter,e.target.value)}>{['utf-8','windows-1251','windows-1252'].map(k=><option key={k}>{k}</option>)}</select></label></>}
@@ -215,13 +224,13 @@ export function Importer({data,commit,go,start,draftChanged}:Props&{start?:numbe
           </table>
         </div>
       </>}
-      {!rows.length&&<p className="warning">No data below this header. Choose a different row or file.</p>}
+      {!rows.some(row=>row.some(cell=>cell.trim()))&&<p className="warning" role="alert">No data below this header. Choose a different row or file.</p>}
     </section>}
     {step>0&&step<=2&&<section>
       <h2>{counts[1]} automatically mapped, {counts[2]} to review, {counts[3]} unmapped, {counts[4]} conflicts</h2>
       {template&&<p>Applied template — {template.name}</p>}
       {best&&best.score>=0.5&&!template&&<p>Suggested template — {best.t.name}. Confirm the source before applying.</p>}
-      {best&&best.score>=0.5&&<small>New columns — {headers.filter((_,i)=>!best.t.headers.includes(fingerprint(headers)[i])).join(', ')||'None'}. Removed or renamed — {best.t.headers.filter(k=>!fingerprint(headers).includes(k)).join(', ')||'None'}.</small>}
+      {best&&best.score>=0.5&&<small>New columns — {headers.filter((_,i)=>!best.t.headers.includes(headerKeys[i])).join(', ')||'None'}. Removed or renamed — {best.t.headers.filter(k=>!headerKeys.includes(k)).join(', ')||'None'}.</small>}
       {!fields.includes('title')&&<p className="warning">Map one column to Title to continue.</p>}
       {counts[2]+counts[4]>0&&<div className="unit-note" role="status">
         {step===1?'Open Review field mapping to continue. ':'Choose a destination for each flagged column, or ignore it. '}

@@ -219,7 +219,7 @@ header .project-label svg {width:14px}
 .current-workspace span {color:#116449;font-weight:600;font-size:12px}
 .current-workspace svg {width:16px;height:16px}
 .workspace-picker h3 {border-top:1px solid var(--line);margin-top:6px;padding-top:16px;font-weight:600}
-.sample-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px}
+.workspace-picker .sample-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px}
 .sample-actions .delete-samples {color:#ad2525;border-color:#e8caca}
 .sample-actions .delete-samples:hover {background:#fff4f4}
 @media(max-width:360px) {

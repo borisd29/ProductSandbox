@@ -8,7 +8,6 @@ export type Unit = keyof typeof units
 export const hoursPerDay = 8
 export type Item = {
   sampleId?: number
-  proposal?: string
   spec?: Requirements
   id: number
   customKey?: string
@@ -205,18 +204,20 @@ export function validWorkspace(data: Workspace) {
   const positive = (n: number) => Number.isSafeInteger(n) && n > 0
   const validHours = (n: number, max: number) =>
     Number.isFinite(n) && n > 0 && n <= max && timeInHours(n, 'hours') === n
-  return Array.isArray(data.items) && Array.isArray(data.scenarios) &&
+  if (!Array.isArray(data.items) || !Array.isArray(data.scenarios)) return false
+  const ids = new Set(data.items.map(item => item.id))
+  return ids.size === data.items.length &&
     (data.prefix === undefined || /^[A-Z][A-Z0-9]{0,9}$/.test(data.prefix)) &&
     Number.isInteger(data.active) && !!data.scenarios[data.active] && positive(data.nextId) &&
-    data.items.every(i => positive(i.id) && typeof i.title === 'string' && priorities.includes(i.priority)
+    data.items.every(i => positive(i.id) && typeof i.title === 'string' && !!i.title.trim() && priorities.includes(i.priority)
       && (i.customKey === undefined || /^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(i.customKey))
       && (i.points !== undefined || i.hours !== undefined || !!i.info)
       && (i.points === undefined || (Number.isFinite(i.points) && i.points>=0 && i.points <= 999))
       && (i.hours === undefined || i.hours===0 || validHours(i.hours, 9999))
       && (i.value===undefined || (positive(i.value) && i.value <= 100))) &&
-    new Set(data.items.map(i=>i.id)).size===data.items.length && data.items.every(i=>i.id<data.nextId) &&
+    data.items.every(i=>i.id<data.nextId) &&
     uniqueKeys(data.items, data.prefix ?? 'PS') &&
     data.scenarios.every(s => typeof s.name === 'string' && Object.hasOwn(units, s.unit)
       && positive(s.pointCapacity) && s.pointCapacity <= 9999 && validHours(s.hourCapacity, 99999)
-      && Array.isArray(s.scope))
+      && Array.isArray(s.scope) && s.scope.every(id => ids.has(id)) && new Set(s.scope).size === s.scope.length)
 }

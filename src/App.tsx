@@ -175,7 +175,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
   const issues=checks.conflicts
   const totalValue = useMemo(()=>backlogValue(items),[items])
   const prefix = data.prefix ?? 'PS'
-  const draftId = editing?.id ?? nextItemId(data)
+  const draftId = editing?.id ?? (modal==='item' ? nextItemId(data) : data.nextId)
   const automaticKey = itemKey({id: draftId}, prefix)
   const { unit, missing } = stats
   const unitName = units[unit].toLowerCase()
@@ -359,7 +359,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
                 target?.focus({preventScroll:true})
                 target?.scrollIntoView({block:'start'})
               }}>View selected items</button>}</div>
-            <div><span className="metricLabel"><Gem/>Business value</span>
+            <div><span className="metricLabel"><Gem/>{items.some(i=>i.value===undefined)?'Known value':'Business value'}</span>
               <div className="metric-number"><b>{valueShare(stats.value, totalValue)}</b> <span>{totalValue ? 'of total' : 'No scores'}</span></div>
               <button className="guide-link" onClick={() => guide('coverage')}>{totalValue?valuePoints(stats.value)+' in scope':'How to score value'}</button>
             </div>
@@ -574,6 +574,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       {scenarios.length === 1 && <button className="mt-4" onClick={() => show('new')}>Create another scenario</button>}
       {scenarios.map((s,i) => {
         const check=scopeChecks(items,s.scope)
+        const selected=new Set(s.scope)
         const m = summarize(items,s,check)
         const difference = effortDifference(m, stats)
         const delta = (n: number, format: (amount: number) => string) =>
@@ -590,16 +591,16 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
             <dt>Capacity used</dt>
             <dd>{m.missing.length ? 'Partial estimate' : formatUsage(m.percent)}</dd>
             <dt>Dependency conflicts</dt><dd>{check.conflicts.length}</dd>
-            <dt>Backlog value in scope</dt>
-            <dd>{valueShare(m.value, totalValue)}</dd>
-            <dt>Value score</dt>
-            <dd>{valuePoints(m.value)}
-              {delta(m.value - stats.value, valuePoints)}
+            <dt>Share of known backlog value</dt>
+            <dd>{totalValue?valueShare(m.value, totalValue):'No scores'}</dd>
+            <dt>Known value in scope</dt>
+            <dd>{totalValue?valuePoints(m.value):'No scores'}
+              {totalValue>0&&delta(m.value - stats.value, valuePoints)}
             </dd>
           </dl>
           <strong className={m.overloaded ? 'text-red-700' : ''}>{capacityStatus(m)}</strong>
           <details><summary>View scope ({m.count} {m.count === 1 ? 'item' : 'items'})</summary>
-            {items.filter(item => s.scope.includes(item.id)).map(item => {
+            {items.filter(item => selected.has(item.id)).map(item => {
               const amount = estimate(item, s.unit)
               return <p key={item.id}>{itemKey(item, prefix)} {item.title} ({check.excluded.has(item.id)?'Child estimates used':amount === undefined ? 'Estimate needed' : formatEffort(amount, s.unit)})</p>
             })}{!m.count && 'No items selected.'}

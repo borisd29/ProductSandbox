@@ -91,7 +91,7 @@ function Coverage({ items, scenario, prefix }: Plan) {
   return <>
     <div className="guide-example">
       <strong>{scenario.name} includes {valueShare(stats.value, total)} of the backlog’s estimated business value.</strong>
-      <p>{stats.value} selected points ÷ {total} points across all {items.length} items × 100 = {valueShare(stats.value, total)}</p>
+      <p>{stats.value} selected points ÷ {total} points across {items.filter(i=>i.value!==undefined).length} scored items × 100 = {valueShare(stats.value, total)}</p>
     </div>
     <p>This measures the share of the scores you assigned. It cannot predict revenue or guarantee benefits. Adding or rescoring backlog items can change the percentage. Search and filters have no effect.</p>
     {remaining.length ? <>
@@ -112,6 +112,8 @@ function Coverage({ items, scenario, prefix }: Plan) {
 
 function Calculations({ items, scenario, prefix }: Plan) {
   const selected = scopedItems(items, scenario)
+  const total = backlogValue(items)
+  const unscored = items.filter(item=>item.value===undefined).length
   const stats = summarize(items, scenario)
   const { unit, missing, capacity, effort } = stats
   const {excluded}=scopeChecks(items,scenario.scope)
@@ -131,10 +133,11 @@ function Calculations({ items, scenario, prefix }: Plan) {
         <dt>Remaining capacity = team capacity − total effort</dt>
         <dd>{capacity} − {effort} = {formatEffort(stats.remaining, unit)}<br/><strong>{capacityStatus(stats)}</strong></dd>
       </>}
-      <dt>Business value = sum of scores for selected items</dt>
-      <dd>{sum(selected.flatMap(item => item.value===undefined?[]:[item.value]))}<strong>{stats.value} {stats.value === 1 ? 'point' : 'points'}</strong></dd>
-      {items.length > 0 && <><dt>Share of backlog value = selected score ÷ total score × 100</dt>
-        <dd>{stats.value} ÷ {backlogValue(items)} × 100 → <strong>{valueShare(stats.value, backlogValue(items))}</strong></dd></>}
+      <dt>Business value = sum of known scores for selected items</dt>
+      <dd>{total ? <>{sum(selected.flatMap(item => item.value===undefined?[]:[item.value]))}<strong>{stats.value} {stats.value === 1 ? 'point' : 'points'}</strong></> : 'No scores yet.'}
+        {!!unscored && <p>Backlog items without scores are excluded ({unscored}).</p>}</dd>
+      {total > 0 && <><dt>Share of known backlog value = selected score ÷ total score × 100</dt>
+        <dd>{stats.value} ÷ {total} × 100 → <strong>{valueShare(stats.value, total)}</strong></dd></>}
     </dl>
     <p>Zero remaining capacity means the plan fits exactly. A negative result triggers an overload warning. The bar stops at 100%, while the percentage shows the full load.</p>
     <p>Each item can score up to 100, so the total can exceed 100. The sum assumes separate benefits. Check for overlap before choosing a plan.</p>

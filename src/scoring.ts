@@ -11,7 +11,8 @@ export const defaults:Preferences={period:'Per quarter',ricePoints:false,wsjfPoi
 export const activeModel=(p:Preferences)=>p.models.find(m=>m.id===p.model)!
 export const scale=(p:Preferences)=>p.wsjfScale.split(',').map(Number)
 export function validModel(model:Model){
-  return !!model.name.trim()&&!!model.criteria.length&&model.criteria.every(c=>c.name.trim()&&c.max>c.min&&c.weight>=0)&&
+  return !!model.name.trim()&&!!model.criteria.length&&model.criteria.every(c=>c.name.trim()&&
+    Number.isFinite(c.max-c.min)&&c.max>c.min&&Number.isFinite(c.weight)&&c.weight>=0)&&
     Math.abs(model.criteria.reduce((n,c)=>n+c.weight,0)-100)<0.00001
 }
 export function inputs(method:Method,p:Preferences){
@@ -38,6 +39,7 @@ export function invalid(k:string,v:string,p:Preferences){
   if(!v.trim())return 'Required'
   if(k==='size'&&!(Number(v)>0))return 'Use a positive job size'
   const choices=options(k,p)
+  if(choices&&k!=='moscow'&&(!Number.isFinite(Number(v))||Number(v)<=0))return 'Use a positive number'
   if(choices)return choices.includes(v)?'':'Choose '+choices.join(', ')
   const x=Number(v)
   if(!Number.isFinite(x)||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(v))return 'Enter a number'
@@ -80,7 +82,11 @@ export function rate(item:Item,method:Method,p=defaults):Rating{
   switch(method){
     case 'RICE':return {...result,score:a*b*(c/100)/d,explain:a+' × '+b+' × '+c+'% ÷ '+d}
     case 'ICE':return {...result,score:a*b*c,explain:a+' × '+b+' × '+c}
-    case 'WSJF':return {...result,score:(a+b+c)/d,explain:'('+a+' + '+b+' + '+c+') ÷ '+d}
+    case 'WSJF':{
+      const score=(a+b+c)/d
+      return Number.isFinite(score) ? {...result,score,explain:'('+a+' + '+b+' + '+c+') ÷ '+d}
+        : {...result,missing:['Relative scale'],explain:'Use smaller values or a larger job size.'}
+    }
     case 'MoSCoW':return {...result,category:values[0],explain:commitments[values[0]]}
     case 'Value vs Effort':return {...result,category:quadrants[(b>=p.valueCut?0:2)+(a<=p.effortCut?0:1)],explain:'Value '+b+' vs '+p.valueCut+', points '+a+' vs '+p.effortCut}
     case 'Weighted':{
@@ -110,31 +116,44 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
   const scope=new Set(scenario.scope), warnings=new Set<string>()
   const initial=new Set(scenario.scope)
   const byId=new Map(items.map(i=>[i.id,i]))
-  const candidate=new Set([...scope,...ids])
-  const existing=summarize(items,scenario,scopeChecks(items,scenario.scope,index))
+  const candidateParents=parents.size?scopeChecks(items,[...scope,...ids],index).excluded:new Set<number>()
+  const initialChecks=scopeChecks(items,scenario.scope,index)
+  const existing=summarize(items,scenario,initialChecks)
   const alreadyIncluded=[...new Set(ids)].filter(id=>initial.has(id))
-  const hasParentChoice=ids.some(id=>!initial.has(id)&&parents.get(id)?.some(child=>candidate.has(child.id)))
+  const hasParentChoice=ids.some(id=>!initial.has(id)&&candidateParents.has(id))
   let remaining=existing.remaining
+  let unknown=existing.missing.length
+  const additions:number[]=[]
+  const replaced=new Set<number>(initialChecks.excluded)
+  const replacements:number[]=[]
+  // Charge only the lowest selected descendants, including across intermediate levels.
+  function accountForParents(item:Item){
+    const queue=[item.id]
+    for(const child of queue)for(const parent of initialChecks.ancestors.get(child)??[]){
+      if(initialChecks.unresolvedParents.has(parent)||replaced.has(parent))continue
+      queue.push(parent)
+      replaced.add(parent)
+      replacements.push(parent)
+      if(scope.has(parent)){
+        const cost=estimate(byId.get(parent)!,scenario.unit)
+        if(cost===undefined)unknown--
+        else remaining+=cost
+      }
+    }
+  }
+  if(greedy&&parents.size)for(const id of scope){
+    const item=byId.get(id)
+    if(item)accountForParents(item)
+  }
   const skipped=new Set<number>()
   function add(id:number,stack:Set<number>):boolean{
     if(scope.has(id))return true
     const item=byId.get(id)
     if(!item||stack.has(id)){warnings.add('Missing or circular dependency.');return false}
     if(stack.size>500){warnings.add('Dependency chain too deep. Review it manually.');return false}
-    if(greedy&&leavesOnly&&['parent','epic'].some(k=>initial.has(resolve(item,get(item,k))?.id??-1))){
-      warnings.add('Parent already included for '+item.title);return false
-    }
-    const children=parents.get(id)??[]
-    if(leavesOnly&&children.some(c=>candidate.has(c.id)||scope.has(c.id))){
+    if(leavesOnly&&(candidateParents.has(id)||replaced.has(id))){
       warnings.add(item.title+' omitted because child work was selected.');return false
     }
-    const amount=estimate(item,scenario.unit)
-    if(greedy&&amount===undefined)warnings.add('Estimate needed — '+item.title)
-    if(greedy&&existing.missing.length){
-      warnings.add('Estimate the items already in this release before checking what fits.')
-      return false
-    }
-    if(greedy&&amount===undefined)return false
     const path=new Set(stack).add(id)
     for(const ref of needs.get(id)??[]){
       const dep=resolve(item,ref)
@@ -143,18 +162,25 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
         return false
       }
     }
-    if(greedy&&(amount??0)>remaining+1e-8){
-      warnings.add('Not enough capacity for '+item.title+'.')
-      return false
+    if(greedy){
+      if(parents.size)accountForParents(item)
+      const amount=replaced.has(id)?0:estimate(item,scenario.unit)
+      if(amount===undefined){warnings.add('Estimate needed — '+item.title);return false}
+      remaining-=amount
     }
-    remaining-=amount??0;scope.add(id)
+    scope.add(id)
+    additions.push(id)
     return true
   }
   for(const id of ids){
-    const count=scope.size,previous=remaining
-    if(!add(id,new Set())){
-      for(const extra of [...scope].slice(count))scope.delete(extra)
-      remaining=previous;skipped.add(id)
+    if(scope.has(id))continue
+    const count=additions.length,priorParents=replacements.length,previous=remaining,priorUnknown=unknown
+    const ok=add(id,new Set())
+    if(!ok||greedy&&(unknown>0||remaining < -1e-8)){
+      if(ok)warnings.add(unknown?'Estimate the items already in this release before checking what fits.':'Not enough capacity for '+byId.get(id)!.title+'.')
+      for(const extra of additions.splice(count))scope.delete(extra)
+      for(const parent of replacements.splice(priorParents))replaced.delete(parent)
+      remaining=previous;unknown=priorUnknown;skipped.add(id)
     }
   }
   const plan={...scenario,scope:[...scope]}
@@ -165,6 +191,6 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
   const stats=summarize(items,plan,checks)
   if(!greedy)for(const item of stats.missing)warnings.add('Estimate needed — '+item.title)
   const added=plan.scope.filter(id=>!initial.has(id))
-  return {plan,existing,stats,excluded:checks.excluded,warnings:[...warnings],skipped:[...skipped],
+  return {plan,existing,stats,excluded:checks.excluded,warnings:[...warnings],skipped:[...skipped].filter(id=>!scope.has(id)),
     alreadyIncluded,added,hasParentChoice,overlap}
 }

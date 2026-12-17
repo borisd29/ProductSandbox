@@ -8,4 +8,27 @@ coverage/
 .env.*
 *.local
 *.log
+*.tmp
+*.bak
+*.swp
+*.pem
+*.key
+.npmrc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+tmp/
+private/
+backups/
+exports/
+test-results/
+playwright-report/
+*.csv
+*.tsv
+*.xlsx
+*.xls
+productsandbox*.json
+priorities*.json
+what-if*.json
 

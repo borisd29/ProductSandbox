@@ -1,24 +1,27 @@
-# ProductSandbox — напредък
+# ProductSandbox milestone history
+
+This record explains the original data format and early feature decisions. The [current engineering notes](PROGRESS.md) describe the active architecture. See the [README](README.md) for the current workflow.
 
 ## v0.1 — ScopeShift
 
-Локалният commit `1070ca6` съдържа първата работеща версия. ScopeShift управлява общ backlog, алтернативни сценарии, бизнес стойност и капацитет в story points, човекодни или човекочасове.
+The first working checkpoint (`1070ca6`) established a shared backlog, alternative release scenarios and business value comparisons. ScopeShift supports story points, man-days and man-hours. The legacy points-only format stores a single capacity. Its migration preserves the original budget and selection, creates an independent time budget and leaves personal estimates unknown.
 
 ## v0.2 — SpecProof
 
-- Модулът използва същия backlog. Полето `Item.spec` е незадължително. Съхранението остава в `productsandbox.scopeshift.v1`, без нова база или мрежова услуга.
-- Съществуващите записи се зареждат без задължително нулиране. Демо изисквания се добавят само при съвпадение на вътрешния номер и оригиналното заглавие на примери 101 и 103 и при липса на записани изисквания.
-- Структурираната история, критериите Given / When / Then, проверката им и десетте категории се записват локално. За изключване на категория се изисква основание.
-- Правилата за препоръки и предупреждения проверяват полетата, верификацията и покритието. Потребителят преценява съдържанието и решава дали да включи задачата в изданието.
-- При празен backlog задачите се създават през ScopeShift. Премахването на задача или връщането на демо данните премахва и съответните изисквания.
+The original integration added optional requirements to each item without requiring a reset. At that stage, the workspace still used the `productsandbox.scopeshift.v1` localStorage key. Original examples 101 and 103 could receive sample requirements when the title and ID matched and no requirements existed.
 
-### Проверки
+A structured story, Given / When / Then examples, verification and ten scenario checks followed the item across releases. Local rules highlighted missing fields while leaving release selection to the user. Early versions required a reason for exclusions. The current version accepts an optional reason. Deleting a work item removes its requirements and release memberships.
 
-- `npm.cmd test` — 20 теста за ScopeShift и 6 за SpecProof и интеграцията.
-- `npm.cmd run build` — проверка с TypeScript и production build с Vite.
-- В Edge с отделни тестови данни при ширини 1366, 375 и 320 пиксела са проверени зареждане на стар формат, редакция, верификация и изтриване на критерий, основания за изключване, нула приложими категории, презареждане, избор на непълна задача, смяна на единиците и преименуване.
-- [README.md](README.md) съдържа стъпките за ръчна проверка.
+The historical validation record lists 20 ScopeShift and 6 SpecProof tests, a TypeScript check and a Vite build. Earlier Edge sessions at widths of 1366, 375 and 320 pixels exercised legacy loading, criterion editing, verification, deletion, exclusions, zero applicable categories, persistence, release warnings, capacity units and renamed IDs.
 
-## v0.3 — PriorityLab и Smart Import
+## v0.3 — Import and prioritization
 
-Виж [PROGRESS.md](PROGRESS.md) за текущия модел, проверките и оставащите задачи. [README.md](README.md) съдържа инструкции за ръчно добавяне, импорт и приоритизация.
+Smart Import introduced local file parsing, manual entry, preview, source identity, history, undo and reusable mappings. IndexedDB became the main store while retaining the legacy reader. PriorityLab added six methods, temporary scoring edits, comparison and release previews. Experiments with an assistant and simulation were retired. Their runtime, workers and model dependencies are absent from the current product. Historical commits remain intact.
+
+The earlier engineering log recorded 62 passing tests after cleanup. The browser exercises included pasted tables, manual rows, spreadsheet files, conflicting mappings, reimports, rollback protection and six scoring settings. These are historical observations. Current release evidence is recorded separately in [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+## v0.9 — Workflow consolidation
+
+Overview linked current project metrics to the relevant work. Product Backlog gained bulk priority changes and filters. ScopeShift and PriorityLab adopted shared dependency and parent estimate rules. SpecProof gained searchable feature selection. Smart Import gained clearer source review, saved priority overrides and handling of blank spreadsheet cells.
+
+The workspace menu now separates switching projects from managing their built-in examples. Desktop and mobile views share heading positions, spacing and action hierarchy. Dialog controls remain accessible during scrolling. The local checkpoint before v0.9 was `6ae82ea`. The reviewed working version was captured in `0c465c6` with 73 passing tests.

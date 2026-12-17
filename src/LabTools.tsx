@@ -1,7 +1,7 @@
 import {useState} from 'react'
 import {Dialog} from './Dialog'
 import {capacityStatus,estimate,formatEffort,itemKey,summarize,backlogValue,valueShare,type Workspace} from './model'
-import {get,groups,uid,type Preferences,type Props,type Model} from './schema'
+import {groups,uid,type Preferences,type Props,type Model} from './schema'
 import {activeModel,quadrants,release,scale,validModel,type Method,type Rating} from './scoring'
 
 export const guides:Record<Method,string[]>={
@@ -123,7 +123,7 @@ export function ReleaseDialog({data,change,go,ids,close}:Props&{ids:number[];clo
           <dt>Team capacity</dt><dd>{formatEffort(stats.capacity,plan.unit)}</dd>
           <dt>Current workload</dt><dd>{formatEffort(existing.effort,plan.unit)}</dd>
           <dt>After adding</dt><dd><strong>{formatEffort(stats.effort,plan.unit)}</strong></dd>
-          {total>0&&<><dt>Backlog value in scope</dt><dd>{valueShare(stats.value,total)}</dd></>}
+          {total>0&&<><dt>Share of known backlog value</dt><dd>{valueShare(stats.value,total)}</dd></>}
         </dl>
         <strong className={stats.overloaded?'problem':stats.missing.length?'caution':'text-emerald-800'}>{capacityStatus(stats)}</strong>
         {!!stats.missing.length&&<p>Workload counts estimated items only. Missing estimates ({stats.missing.length}).</p>}

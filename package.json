@@ -1,9 +1,10 @@
 {
   "name": "productsandbox",
   "version": "1.0.0",
-  "description": "",
+  "description": "A local-first workspace for prioritization, release planning and requirements review.",
   "scripts": {
     "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
