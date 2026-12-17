@@ -25,3 +25,7 @@ The earlier engineering log recorded 62 passing tests after cleanup. The browser
 Overview linked current project metrics to the relevant work. Product Backlog gained bulk priority changes and filters. ScopeShift and PriorityLab adopted shared dependency and parent estimate rules. SpecProof gained searchable feature selection. Smart Import gained clearer source review, saved priority overrides and handling of blank spreadsheet cells.
 
 The workspace menu now separates switching projects from managing their built-in examples. Desktop and mobile views share heading positions, spacing and action hierarchy. Dialog controls remain accessible during scrolling. The local checkpoint before v0.9 was `6ae82ea`. The reviewed working version was captured in `0c465c6` with 73 passing tests.
+
+## v1.0 — Public portfolio release
+
+Version 1.0.0 passed 82 automated tests and the production build. The release review added backup validation, corrected import timestamps and improved capacity checks for nested work items. GitHub Actions deployed the site from `main`. The [Live Demo](https://borisd29.github.io/ProductSandbox/) passed the browser workflow with synthetic CSV and Excel data.

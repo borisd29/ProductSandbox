@@ -2,7 +2,7 @@
 
 ProductSandbox helps Product Owners, product managers and delivery teams test a release decision before engineering begins. Bring in a backlog, compare priorities, check requirements and explore what fits within the team's capacity. The application runs in the browser.
 
-**Status** — v1.0 release candidate. See the [release checklist](RELEASE_CHECKLIST.md) for executed checks, limitations and remaining manual tests.
+**Version 1.0.0** | [Live Demo](https://borisd29.github.io/ProductSandbox/). See the [release checklist](RELEASE_CHECKLIST.md) for executed checks, limitations and remaining manual tests.
 
 ![ProductSandbox overview with a fictional release plan and backlog](docs/overview.png)
 
@@ -139,8 +139,8 @@ In the repository, select **Settings → Pages → Build and deployment → Sour
 The workflow derives the project path from the repository name. Local development keeps Vite's relative base. Screens use in-memory navigation. Refresh returns to Overview with the saved workspace. To check the project path locally on Windows, run the following commands with Edge and Playwright Core available.
 
 ```powershell
-npm.cmd run build -- --base=/productsandbox/
-$env:PAGES_BASE = '/productsandbox/'
+npm.cmd run build -- --base=/ProductSandbox/
+$env:PAGES_BASE = '/ProductSandbox/'
 node tests/release.browser.mjs
 ```
 

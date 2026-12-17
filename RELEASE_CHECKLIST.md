@@ -1,6 +1,6 @@
 # ProductSandbox v1.0 release checklist
 
-**Recommendation — READY FOR PUBLICATION** as an independent, local-first portfolio demonstration using fictional data. Publication is a separate owner decision. No deployment, push, tag or history rewrite was performed.
+**Version 1.0.0** is available on [GitHub Pages](https://borisd29.github.io/ProductSandbox/). The original local QA review preceded the deployment checks below.
 
 Review environment — Windows 11, Node.js 26.15.0, npm 11.21.3, Vite 8.4.4 and headless Microsoft Edge 159.0.4402.55. Tests used disposable browser profiles. The release scope is eight screens and Quick Guide.
 
@@ -66,8 +66,8 @@ PASS means the stated check was executed successfully or the specified artifact 
 | Large synthetic file | PASS | One local Edge run with a 212,817-byte CSV, 5,000 generated rows and one 50,000-character description reached the analysis summary in 646 ms and confirmed persistence in 971 ms from file selection. Checked 50 rendered rows, search, an edit to the last record and reload. Timings include automation and are specific to this run. |
 | Maximum-size or complex third-party workbooks | NOT RUN | Test additional synthetic desktop spreadsheets and approved anonymized exports in private profiles. No real employer or customer data was used. |
 | Pages preparation | PASS | Rechecked 82 tests and the production build at `/productsandbox/`. The Edge journey passed, including downloads, CSV and XLSX, persistence, refresh, undo and favicon decoding. A separate static server served all eight files. |
-| Public deployment | NOT RUN | No authenticated repository creation tool or configured remote was available. Confirm the GitHub Actions run and live site before adding a demo URL. |
+| Public deployment | PASS | Deploy ProductSandbox succeeded for `5d763d7`. The public `/ProductSandbox/` path returned HTTP 200. A clean Edge profile passed the release journey including CSV and Excel imports, scoring, release planning, requirements, export, reload, updates, templates, undo and failed writes. |
 
 ## Owner handoff
 
-The two recorded failures were intermediate findings and passed their final checks. No unresolved publication blocker was identified for a portfolio demo. Keep demonstrations synthetic, use a dedicated browser profile and decide on licensing before granting reuse rights. Review the Git author metadata and the repository visibility settings before publishing. The application cannot synchronize concurrent edits or recover browser data after deletion without a backup.
+The two recorded failures were intermediate findings and passed their final checks. No unresolved publication blocker was identified for a portfolio demo. Keep demonstrations synthetic, use a dedicated browser profile and decide on licensing before granting reuse rights. Review the Git author metadata and the repository visibility settings before future releases. The application cannot synchronize concurrent edits or recover browser data after deletion without a backup.
