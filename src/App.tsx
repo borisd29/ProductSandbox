@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
-const Agents = lazy(()=>import('./agents/Agents'))
 import { Box, BookOpen, Calculator, Check, ChevronDown, ChevronRight, CircleCheck,
   CircleHelp, FileCheck2, GitCompare, Layers, ListChecks, Menu, Pencil,
   Plus, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert,
@@ -36,10 +35,6 @@ function Gauge({ percent }: { percent: number }) {
 }
 
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
-const future = [
-  [Users, 'RoleView'],
-  [ShieldCheck, 'PolicyPatch'], [BookOpen, 'Decision Log'],
-] as const
 
 export default function App() {
   const [initial] = useState(load)
@@ -56,13 +51,11 @@ export default function App() {
   const { scenarios, items, active } = data
   const scenario = scenarios[active]
   const [proof, setProof] = useState(false)
-  const [agentPage, setAgentPage] = useState(false)
   const [featureId, setFeatureId] = useState<number>()
   const [lastIncluded, setLastIncluded] = useState<number>()
   const feature = items.find(i => i.id === featureId) ?? items[0]
   const gaps = needsReview(items, scenario.scope)
   function navigate(toProof: boolean, id?: number) {
-    setAgentPage(false)
     if (id !== undefined) setFeatureId(id)
     setProof(toProof)
     setMenu(false)
@@ -165,11 +158,8 @@ export default function App() {
       <div className="brand"><span><Box size={23} strokeWidth={2.2}/></span>ProductSandbox</div>
       <nav>
         <div className="eyebrow">Workspace</div>
-        <button className={'navlink' + (!proof&&!agentPage ? ' current' : '')} aria-current={!proof&&!agentPage ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
-        <button className={'navlink' + (agentPage?' current':'')} aria-current={agentPage?'page':undefined} onClick={()=>{navigate(false);setAgentPage(true)}}><Workflow/> Agent Scenarios</button>
+        <button className={'navlink' + (!proof ? ' current' : '')} aria-current={!proof ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
         <button className={'navlink' + (proof ? ' current' : '')} aria-current={proof ? 'page' : undefined} onClick={() => navigate(true)}><FileCheck2/> SpecProof</button>
-        <div className="eyebrow mt-8">Coming soon</div>
-        {future.map(([Icon, name]) => <div key={name} className="navlink"><Icon/>{name}<LockKeyhole className="ml-auto" size={13}/></div>)}
       </nav>
       <div className="mt-auto p-4">
         <button className="navlink" onClick={() => guide()}><CircleHelp/>Quick guide</button>
@@ -181,14 +171,14 @@ export default function App() {
       <header>
         <button className="icon desktop" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeft/></button>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
-        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{agentPage?'Agent Scenarios':proof ? 'SpecProof' : 'ScopeShift'}</strong>
+        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{proof ? 'SpecProof' : 'ScopeShift'}</strong>
         <div className="ml-auto flex items-center gap-2 text-xs">
           {saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
-        {agentPage ? <Suspense fallback={<p>Loading workspace…</p>}><Agents data={data} change={setData} navigate={navigate}/></Suspense> : proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+        {proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
           save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
           <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
@@ -346,7 +336,7 @@ export default function App() {
       {actions('Delete scenario', () => {setData({ ...data, active: 0, scenarios: scenarios.filter((_,i) => i !== active) }); close()}, true)}
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
-      <p>This will replace ScopeShift backlog items, requirements and release scenarios with the original demo. Agent sessions and reports will remain. This action cannot be undone.</p>
+      <p>This will replace ScopeShift backlog items, requirements and release scenarios with the original demo. This action cannot be undone.</p>
       {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
@@ -386,14 +376,8 @@ export default function App() {
         </div>
       })}
     </Dialog>}
-    {modal === 'help' && <Dialog title={agentPage?'Agent Scenarios quick guide':proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
-      {agentPage?<div className="grid gap-3">
-        <p><strong>Write your own request.</strong> In Playground, choose an agent and describe what you need in English. Use fictional data. Browser AI is optional and interprets your messages locally.</p>
-        <p><strong>Try a walkthrough.</strong> Choose a guided scenario and follow the numbered buttons. Choose Continue on my own to take over, or New request to start fresh. History lets you return to a conversation.</p>
-        <p><strong>Test a decision.</strong> Submit and confirm as Employee. If approval is required, switch to the assigned reviewer. Expand Simulation controls to test a failure or change the rules.</p>
-        <p><strong>Instant mode</strong> skips the short pause before simulated replies. It does not change model speed or business rules.</p>
-        <p>Use Scenario Builder to save a repeatable test. Evaluation Lab checks the result against your expectations. Activity log shows the checks made in your current conversation.</p>
-      </div>:proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
+    {modal === 'help' && <Dialog title={proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
+      {proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
     </Dialog>}
   </div>
 }
