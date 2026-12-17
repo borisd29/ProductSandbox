@@ -52,37 +52,40 @@ export function Configure({method,p,save,close}:{method:Method;p:Preferences;sav
 }
 export function Charts({rows,p,data,method,selected,toggle,assign}:{rows:Rating[];p:Preferences;data:Workspace;method:Method;selected:number[];toggle:(id:number)=>void;assign:(id:number,v:string)=>void}){
   const plan=data.scenarios[data.active]
+  if(method!=='MoSCoW'&&method!=='Value vs Effort')return null
+  const picked=new Set(selected)
   const valid=rows.filter(r=>!r.missing.length)
   if(method==='MoSCoW')return <section><h2>Commitments against {plan.name}</h2><p>Distribution of filtered items compared with the full capacity of this release. Drag a work item into a category or use the scoring table.</p>
     <div className="lab-grid">{groups.map(g=>{
       const list=valid.filter(r=>r.category===g).map(r=>r.item)
-      const stats=summarize(list,{...plan,scope:list.map(i=>i.id)})
+      const stats=summarize(data.items,{...plan,scope:list.map(i=>i.id)})
       return <div key={g} className="box" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();const id=+e.dataTransfer.getData('item');if(rows.some(r=>r.item.id===id))assign(id,g)}}>
-        <strong>{g} ({list.length})</strong><progress value={Math.min(100,stats.percent)} max={100}/><small>{formatEffort(stats.effort,plan.unit)} / {stats.percent.toFixed(1)}% of capacity. {stats.missing.length} estimates missing.</small>
+        <strong>{g} ({list.length})</strong><progress aria-label={g+" capacity used"} value={Math.min(100,stats.percent)} max={100}/><small>{formatEffort(stats.effort,plan.unit)} / {stats.percent.toFixed(1)}% of capacity. {stats.missing.length} estimates missing.</small>
         {g===groups[0]&&stats.percent>p.mustLimit&&<p className="caution">Above the {p.mustLimit}% Must Have limit.</p>}
-        <div className="bucket">{list.map(i=><button key={i.id} draggable onDragStart={e=>e.dataTransfer.setData('item',String(i.id))} aria-pressed={selected.includes(i.id)} onClick={()=>toggle(i.id)}>{i.title}</button>)}</div>
+        {list.length>100&&<small>Showing the first 100. Filter the table to narrow the list.</small>}
+        <div className="bucket">{list.slice(0,100).map(i=><button key={i.id} draggable onDragStart={e=>e.dataTransfer.setData('item',String(i.id))} aria-pressed={picked.has(i.id)} onClick={()=>toggle(i.id)}>{i.title}</button>)}</div>
       </div>
     })}</div></section>
-  if(method!=='Value vs Effort')return null
+  if(valid.length>500)return <section><h2>Value vs Effort</h2><p>Filter to 500 scored items or fewer to see the matrix. Categories for all items are available in the table.</p></section>
   const max=Math.max(p.effortCut*1.5,...valid.map(r=>r.item.points!))
   const x=p.effortCut/max*100,y=100-p.valueCut
   return <section><h2>Value vs Effort</h2><p>Business value increases upward. Select a point to highlight its work item in the table.</p>
     <div className="matrix" style={{gridTemplateColumns:x+'% 1fr',gridTemplateRows:y+'% 1fr'}}>
       {quadrants.map(q=><div key={q}>{q}</div>)}
       {valid.map(({item})=><button key={item.id} title={item.title+' / '+item.points+' story points / Value '+item.value}
-        aria-label={'Select '+item.title} aria-pressed={selected.includes(item.id)} onClick={()=>toggle(item.id)}
+        aria-label={'Select '+item.title} aria-pressed={picked.has(item.id)} onClick={()=>toggle(item.id)}
         style={{left:item.points!/max*100+'%',bottom:item.value+'%'}}/>)}
     </div><small>Effort increases to the right from 0 to {max} story points. Cutoffs — {p.effortCut} story points and {p.valueCut} value.</small>
-    <details><summary>Excluded items ({rows.length-valid.length})</summary>{rows.filter(r=>r.missing.length).map(r=><p key={r.item.id}>{r.item.title} — {r.missing.join(', ')}</p>)}</details>
+    <details><summary>Excluded items ({rows.length-valid.length}, up to 100 shown)</summary>{rows.filter(r=>r.missing.length).slice(0,100).map(r=><p key={r.item.id}>{r.item.title} — {r.missing.join(', ')}</p>)}</details>
   </section>
 }
 export function ReleaseDialog({data,change,go,ids,close}:Props&{ids:number[];close:()=>void}){
   const [index,set]=useState(data.active),[smart,suggest]=useState(false),[leaves,check]=useState(true)
   const target=data.scenarios[index]
-  const {plan,existing,stats,warnings,skipped,added,alreadyIncluded,hasParentChoice,overlap}=release(data.items,target,ids,smart,leaves)
+  const {plan,existing,stats,excluded,warnings,skipped,added,alreadyIncluded,hasParentChoice}=release(data.items,target,ids,smart,leaves)
   const requested=new Set(ids)
   const allIncluded=alreadyIncluded.length===requested.size
-  const canAdd=added.length>0&&!(smart&&overlap)
+  const canAdd=added.length>0&&(!smart||(!stats.overloaded&&!stats.missing.length))
   const byId=new Map(data.items.map(item=>[item.id,item]))
   const total=backlogValue(data.items)
   function list(keys:number[]){
@@ -92,7 +95,7 @@ export function ReleaseDialog({data,change,go,ids,close}:Props&{ids:number[];clo
       const amount=estimate(item,plan.unit)
       return <li key={id}><span><strong>{itemKey(item,data.prefix)}</strong> {item.title}
         {!requested.has(id)&&<small>Required by another item</small>}</span>
-        <span>{amount===undefined?'Estimate needed':formatEffort(amount,plan.unit)}</span></li>
+        <span>{excluded.has(id)?'Children counted':amount===undefined?'Estimate needed':formatEffort(amount,plan.unit)}</span></li>
     })}</ul>
   }
   return <Dialog title="Send to ScopeShift" close={close} wide><div className="lab release-preview">
@@ -111,7 +114,7 @@ export function ReleaseDialog({data,change,go,ids,close}:Props&{ids:number[];clo
         <label><input type="checkbox" checked={smart} onChange={e=>suggest(e.target.checked)}/> Only add work that fits the remaining capacity</label>
         {smart&&<small>We check items in priority order, including required work first. We skip items with missing estimates or unresolved dependencies. Other combinations may fit too.</small>}
         {hasParentChoice&&<label><input type="checkbox" checked={leaves} onChange={e=>check(e.target.checked)}/> Skip new parent items when their children are selected
-          <small>This avoids counting the same work twice.</small></label>}
+          <small>If you include a parent, only its selected children count toward effort.</small></label>}
       </div>
       {!!added.length&&<div><strong>Items to add ({added.length})</strong>{list(added)}</div>}
       {!!skipped.length&&<div><strong>Skipped ({skipped.length})</strong>{list(skipped)}</div>}
@@ -126,8 +129,7 @@ export function ReleaseDialog({data,change,go,ids,close}:Props&{ids:number[];clo
         {!!stats.missing.length&&<p>Workload counts estimated items only. Missing estimates ({stats.missing.length}).</p>}
       </div>
       {!!warnings.length&&<ul className="caution">{warnings.map(w=><li key={w}>{w}</li>)}</ul>}
-      {!canAdd&&<strong className="release-notice" role="status">{smart&&overlap?'Parent and child estimates overlap. Review the release or turn off the capacity filter.':
-        smart?'No items qualify. Review the warnings or turn off the capacity filter.':'Nothing to add. Review the skipped items or choose another release.'}</strong>}
+      {!canAdd&&<strong className="release-notice" role="status">{smart?'No items qualify. Review the warnings or turn off the capacity filter.':'Nothing to add. Review the skipped items or choose another release.'}</strong>}
     </>}
     <footer><button onClick={close}>{canAdd?'Cancel':'Close window'}</button>
       {canAdd&&<button className="primary" onClick={()=>{

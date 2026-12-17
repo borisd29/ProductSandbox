@@ -1,0 +1,339 @@
+/* Shared workspace density and focus treatment */
+:root {
+  --muted:#51637c; --blue:#2156d7; --line:#dce4ef; background:#f4f6fa;
+  --control-height:36px; --panel-x:18px; --panel-pad:16px var(--panel-x);
+  --panel-gap:14px; --content-width:1580px; --gutter:2.4%;
+}
+.topbar,main {max-width:var(--content-width); margin:auto; padding-inline:var(--gutter)}
+.topbar {display:flex; align-items:center; gap:12px; min-height:54px; padding-block:8px; flex-wrap:wrap}
+.brand {min-height:55px; padding:0 17px; border-bottom:1px solid var(--line)}
+nav,.side-actions {padding:14px 12px}
+.side-actions {border-top:1px solid var(--line)}
+.eyebrow {color:#51637c;margin-bottom:6px}
+button.navlink {height:38px;color:#425673}
+nav button.navlink:has(small) {height:48px}
+button.navlink.current {background:#e8efff;color:#1247bf;box-shadow:inset 3px 0 #2156d7}
+header .project-label {background:#eef3fb;border-radius:6px;padding:5px 9px;font-size:12px}
+main {padding-block:22px 40px; container-type:inline-size}
+main h1 {font-size:24px;line-height:1.28;letter-spacing:-.65px}
+main h2 {font-size:16px}
+.page-heading {
+  display:grid; grid-template-columns:1fr auto; align-items:center; gap:4px 12px;
+  margin-bottom:var(--panel-gap);
+}
+.lab>.page-heading {margin-bottom:0}
+.page-heading h1 {display:flex; align-items:center; min-height:var(--control-height); margin:0}
+.page-heading p {grid-column:1/-1; font-size:13px}
+.page-actions {grid-column:2; grid-row:1; display:flex; gap:8px}
+.page-actions button {line-height:1.35}
+@container(max-width:620px){
+  .page-heading {grid-template-columns:1fr; gap:6px}
+  .page-actions {grid-area:auto; display:grid; grid-auto-columns:1fr; grid-auto-flow:column; margin-top:5px}
+  .page-heading .page-actions button {width:100%; min-width:0; padding:7px; font-size:12px; gap:5px}
+}
+@container(max-width:340px){
+  .page-actions svg {display:none}
+}
+.lab {gap:var(--panel-gap)}
+.lab section,.summary {padding:var(--panel-pad);gap:12px}
+.lab section,.backlog,.summary,.proof-card {border-radius:12px;box-shadow:0 1px 3px #16244b07}
+.lab :is(.home-release,.activity)>.lab-row {align-items:center}
+.lab .home-steps {gap:var(--panel-gap)}
+@container(min-width:660px){.lab .home-steps {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:659px){.lab .home-steps {grid-template-columns:1fr}}
+.scenario-header,.scenario-actions {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+@container(max-width:580px){.scenario-actions {width:100%}}
+.summary {margin-bottom:14px}
+.toolbar {display:flex; align-items:center; gap:10px 16px; flex-wrap:wrap; padding:14px var(--panel-x) 10px}
+.list-heading,.list-actions,.list-filters,.selection-actions,.score-actions,.score-actions>div,.score-filters {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;
+}
+.list-heading {margin-right:auto}
+.list-filters {flex:1 1 490px; justify-content:flex-end}
+.list-filters .search {flex:1 1 174px; max-width:300px}
+.list-filters label:not(.search),.score-filters label:not(.search) {
+  display:flex; align-items:center; gap:6px; font-size:12px; font-weight:550; color:#415574
+}
+.list-filters select:not(.selector select) {
+  height:var(--control-height); background:white; border:1px solid #c9d4e5; border-radius:8px; padding:7px; font-weight:420; font-size:13px
+}
+.list-actions {margin-left:auto}
+.list-actions+.list-filters {flex-basis:100%}
+.list-actions+.list-filters .search {max-width:none}
+.list-heading h2 {scroll-margin-top:14px}
+.backlog-options button[aria-pressed=true] {background:#e8f0ff; color:#164bc8; border-color:#94b1ed}
+.backlog-options .guide-link {margin-left:auto}
+@container(max-width:790px){
+  .list-filters .search {max-width:none}
+}
+@container(max-width:560px){
+  .list-heading,.list-actions {width:100%}
+  .list-actions button {flex:1; min-width:0; padding-inline:6px; font-size:12px}
+  .list-heading .guide-link {margin-left:auto}
+  .list-filters {display:grid; grid-template-columns:auto 1fr}
+  .list-filters .control {min-width:0; padding:5px 8px}
+  .list-filters label:last-child {justify-content:end}
+  .list-filters label:last-child select {min-width:0; width:123px}
+  .list-filters .search {grid-column:1/-1}
+  .backlog-options small {flex-basis:100%; order:1}
+}
+@container(min-width:351px) and (max-width:415px){
+  .list-filters:has(.selector) {grid-template-columns: minmax(0,1fr) auto}
+  .list-filters .selector.control {font-size:12px;line-height:1.2}
+  .list-filters label:last-child select {width:121px}
+}
+@container(max-width:350px){
+  .list-filters {grid-template-columns:1fr}
+  .list-filters label:last-child select {flex:1}
+  .list-heading h2 {font-size:14px}
+}
+.lab button,button,.control {min-height:var(--control-height);height:auto;padding:7px 12px}
+button svg {flex:none}
+button.icon {min-height:32px}
+.lab button.icon {min-height:32px; width:32px; padding:0}
+.lab .file-pick {min-height:var(--control-height); padding:7px 12px; display:inline-flex; align-items:center; font-size:13px}
+form :is(input:not([type=checkbox],[type=radio]),select),.lab form :is(input:not([type=checkbox],[type=radio]),select) {
+  height:38px; margin-top:5px; padding:7px 9px; font-size:13px; border-color:#c9d4e5; border-radius:8px
+}
+form label:has(>input[type=checkbox]), .lab:not(.release-preview) .lab-row>label:has(>input[type=checkbox]) {display:flex; align-items:center; gap:7px; min-height:28px}
+input[type=checkbox] {flex:none}
+.lab button.remove {padding-inline:0}
+.lab .lab-row>button,.lab .lab-row>.file-pick {align-self:end}
+.lab :is(.activity,.home-release) .lab-row>button {align-self:center}
+.lab :is(select,input:not([type=checkbox])) {min-height:var(--control-height);padding:7px}
+.lab button.guide-link,button.guide-link,button.item {min-height:24px}
+button:disabled {cursor:default;opacity:.6}
+:is(.sheet,.backlog-grid) {scroll-padding:60px 8px 12px;font-variant-numeric:tabular-nums}
+.lab .sheet table tr :is(td,th):nth-child(n) {min-width:94px;padding:6px 8px;line-height:1.38;overflow-wrap:anywhere}
+.lab .sheet table th {font-size:12px;color:#425777;white-space:normal}
+.lab .sheet table tr td :is(input:not([type=checkbox]),select) {margin:0;min-height:30px;padding:5px 6px;border-radius:6px}
+.lab .sheet table tr td input:not([type=checkbox]) {width:80px}
+.lab .sheet table tr td .gap-input {border-color:#ad731b;background:#fffbef}
+.lab .sheet table tr td .gap-input::placeholder {color:#875000}
+.lab .scoring table tr :is(td,th):first-child {min-width:48px;width:48px;max-width:48px;text-align:center}
+.lab .scoring table tr :is(td,th):nth-child(2) {min-width:var(--identity,195px);width:var(--identity,195px);max-width:var(--identity,195px)}
+.lab .scoring tr td:nth-child(2) button {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:0;min-height:0}
+.lab .scoring table tr .result:nth-child(3) {min-width:108px;max-width:132px;color:#17396c}
+.lab .scoring td {font-size:12px}
+.lab .scoring tr td:last-child {min-width:108px}
+.lab .scoring {scroll-padding-left:calc(190px + var(--identity,195px))}
+@media(min-width:850px) {
+  .lab .scoring tr> :is(td,th):first-child,.lab .scoring tr> .result {position:sticky;left:0;background:#f7faff}
+  .lab .sheet.scoring[aria-label] table tr :is(th,td):nth-child(2) {left:48px;box-shadow:none}
+  .lab .scoring tr> .result {left:calc(48px + var(--identity,195px));box-shadow:1px 0 var(--line)}
+  .lab .scoring tr>th:is(:first-child,.result) {z-index:3}
+  .lab .scoring tr.picked>td:nth-child(-n+3) {background:#e7f0ff}
+}
+@media(min-width:1051px) {
+  .collapsed aside {display:flex;width:64px}
+  .collapsed .workspace {margin-left:64px}
+  .collapsed :is(nav,.side-actions) {padding:12px 9px}
+  .collapsed :is(.brand b,.eyebrow,.navlink span) {display:none}
+  .collapsed .brand,.collapsed button.navlink {justify-content:center;padding:0;height:44px}
+}
+@media(min-width:761px) {
+  .backlog-grid {max-height:68vh}
+  .backlog-grid table {min-width:0}
+  @container(max-width:820px) {
+    .backlog-grid table tr :is(td,th):nth-child(n) {padding-inline:6px}
+    .backlog-grid table tr :is(td,th):first-child {width:56px}
+    .backlog-grid table tr :is(td,th):last-child {width:84px}
+    .backlog-grid .value span {width:45px}
+  }
+  .backlog-grid th {position:sticky;top:0;background:#f3f6fb;z-index:1}
+  .backlog-grid td {height:46px;padding-block:5px}
+  .backlog-grid button.item {margin:0;display:grid;grid-template-columns:minmax(0,68px) minmax(0,1fr);width:100%;gap:8px;align-items:start}
+  .backlog-grid button.item small {line-height:19px}
+  .backlog-grid .source-label {padding-left:76px}
+  .backlog-grid .value {display:grid;grid-template-columns:3ch 1fr}
+  .backlog-grid .value span {max-width:100%}
+  .backlog-grid td:last-child button {vertical-align:middle}
+  .backlog-grid button.readiness {min-height:28px}
+  .backlog-grid tr :is(th,td) {padding-inline:9px}
+  .backlog-grid td:nth-child(2) {min-width:210px}
+  .backlog-grid button.item span {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+}
+@media(max-width:849px) {
+  .lab .scoring {scroll-padding-left:8px}
+  .lab .scoring table tr :is(td,th):nth-child(2) {--identity:148px}
+}
+@media(max-width:760px) {
+  :root {--gutter:12px; --panel-gap:12px; --panel-x:14px; --panel-pad:14px}
+  main {padding-block:16px 36px}
+  .topbar {gap:8px}
+  .topbar button.icon {margin-left:-5px}
+  .lab button,.lab-row>* {max-width:100%;overflow-wrap:anywhere}
+  .lab .sheet table tr :is(th,td):nth-child(n) {max-width:240px}
+}
+@media(max-width:540px){
+  .topbar>strong {display:none}
+  .topbar .save-state {font-size:11px;gap:4px}
+  .topbar .guide-link {min-width:28px; min-height:32px}
+  .topbar .guide-link svg {width:18px; height:18px}
+}
+@media(max-height:700px) {
+  nav button.navlink small {display:none}
+  nav button.navlink:has(small) {height:38px}
+}
+:focus-visible,.selector:focus-within,.search:focus-within {outline:3px solid #3167d4;outline-offset:1px}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+.method-note {background:#f3f7ff;border-left:3px solid #6390e7;padding:9px 12px;display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;font-size:12px}
+.method-note p {flex-basis:100%}
+.source-label {font-size:11px;overflow-wrap:anywhere}
+@media(min-width:761px){
+ .backlog-grid tr :is(td,th):nth-child(1) {width:65px}
+ .backlog-grid tr :is(td,th):nth-child(3) {width:12%}
+ .backlog-grid tr :is(td,th):nth-child(4) {width:12%}
+ .backlog-grid tr :is(td,th):last-child {width:98px;white-space:nowrap;padding:0 6px}
+ .backlog-grid tr :is(td,th):nth-child(5) {width:14%;padding-left:8px}
+}
+@media(max-width:760px){
+ .backlog-grid td:last-child button.icon {display:none}
+}
+
+.workflow li {display:flex;align-items:baseline;gap:8px 18px;flex-wrap:wrap;padding:12px 0;border-top:1px solid var(--line)}
+.workflow li div {flex:1 1 270px}
+.workflow li p {font-size:13px;margin-top:3px}
+.lab .drop.active {border-color:var(--blue);background:#edf4ff}
+
+.summary .guide-links {margin:14px -18px -16px;padding:7px 18px}
+.lab .score-options {gap:10px}
+.method-note details[open] {flex-basis:100%}
+.method-note details[open] strong {display:block;margin-top:8px}
+.lab .score-options progress {height:7px;border-radius:4px;overflow:hidden;margin-top:5px;width:100%}
+.lab .score-options progress::-webkit-progress-bar {background:#e2e8f3}
+.lab .score-options progress::-webkit-progress-value {background:var(--blue)}
+@media(max-width:760px){
+  .summary .guide-links {margin:14px -14px -14px;padding:7px 14px}
+}
+
+header button.project-label {min-height:30px;color:#294469;box-shadow:none;padding:4px 8px;gap:4px}
+header .project-label svg {width:14px}
+.workspace-picker {display:grid;gap:12px}
+.workspace-picker p {color:var(--muted);font-size:13px}
+.current-workspace,.current-workspace span {display:flex;align-items:center;gap:6px}
+.current-workspace {justify-content:space-between}
+.current-workspace span {color:#116449;font-weight:600;font-size:12px}
+.current-workspace svg {width:16px;height:16px}
+.workspace-picker h3 {border-top:1px solid var(--line);margin-top:6px;padding-top:16px;font-weight:600}
+.sample-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:10px}
+.sample-actions .delete-samples {color:#ad2525;border-color:#e8caca}
+.sample-actions .delete-samples:hover {background:#fff4f4}
+@media(max-width:360px) {
+  .topbar {gap:4px}
+  header button.project-label {padding-inline:5px}
+}
+.lab .drop {padding:18px 12px;gap:8px}
+.lab .sheet.scoring table tr th {overflow-wrap:normal}
+@media(max-width:480px) {
+  .toolbar .compact {padding:6px 8px;gap:4px;font-size:12px}
+  .backlog-grid tr {padding:10px 8px;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr) 42px}
+  .backlog-grid button.readiness {min-height:30px}
+  .backlog-grid .priority {font-size:11px; padding-inline:7px}
+  .backlog-grid td.proof-cell::before {font-size:11px}
+  .scenario-actions button {padding-inline:6px; font-size:12px}
+  .scenario-actions button.guide-link {padding:0}
+}
+
+/* Keep controls that act on the same data together when a row wraps. */
+.framework-tools {display:flex; align-items:end; flex-wrap:wrap; gap:8px}
+.framework-tools .completion {align-self:center; margin-left:auto; min-width:155px}
+.lab .framework-tools select {width:100%}
+.method-note details,.sheet details,.lab .editing-tips {margin:0}
+.method-note .caution {display:flex; gap:4px 8px; align-items:center; flex-wrap:wrap}
+.lab .score-work {gap:10px}
+.lab .score-filters .search {display:flex; flex:1 1 175px; padding:0 10px; font-size:13px; font-weight:400; max-width:320px}
+.lab .search input[type=search] {background:transparent; margin:0; border:0; padding:0; height:100%; min-height:0; outline:none}
+.lab .score-filters select,.lab .score-actions select {height:var(--control-height); margin:0; min-width:0}
+.lab .score-filters label:not(.search) {min-width:0}
+.selection-actions {margin-left:auto}
+.score-actions {justify-content:space-between}
+.lab .score-actions>div {flex-wrap:nowrap}
+.lab .score-actions button {align-self:stretch}
+@container(min-width:740px){
+  .lab .score-work {grid-template-columns:minmax(0,1fr) auto}
+  .lab .score-work>* {grid-column:span 2}
+  .lab .score-work>.score-count {grid-column:1;align-self:center}
+  .lab .score-work>.editing-tips:not([open]) {grid-column:2;grid-row:2;align-self:center}
+}
+@container(max-width:845px){
+  .score-filters {display:grid; grid-template-columns:1fr 1fr}
+  .lab .score-filters .search {grid-column:span 2; max-width:none}
+  .score-filters select {flex:1}
+  .selection-actions {grid-column:span 2; margin-left:0}
+  .score-filters .selection-actions button {flex:1}
+}
+@container(min-width:600px) and (max-width:845px){
+  .score-filters {grid-template-columns:repeat(4,1fr)}
+  .score-filters label:not(.search) {grid-column:span 2;grid-row:2}
+  .selection-actions {grid-row:1;grid-column:3/5}
+}
+@container(max-width:720px){
+  .framework-tools {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+  .framework-tools .completion {grid-column:1/-1; margin:0; min-width:0}
+  .lab .framework-tools select {max-width:none}
+  .lab .framework-tools button {width:100%; padding-inline:5px}
+  .score-actions>div {width:100%}
+  .score-actions>div button:last-child {flex:1}
+}
+@container(max-width:480px){
+  .score-filters label:not(.search) {flex-direction:column; align-items:stretch; gap:3px}
+  .lab .score-filters select {flex:none; width:100%}
+  .lab .score-actions button,.lab .selection-actions button {padding-inline:7px; font-size:12px}
+  .method-note {gap:6px; flex-direction:column; align-items:start}
+  .method-note details[open] {width:100%}
+  .method-note .guide-link {text-align:left}
+}
+.lab .source-options,.lab .sample-actions {display:flex; gap:8px; flex-wrap:wrap}
+.lab .record-search input {width:min(360px,100%)}
+.lab .record-actions {align-items:center}
+@container(min-width:820px) {
+  .lab .record {grid-template-columns:minmax(0,1fr) auto; align-items:center}
+  .lab .record>.record-actions,.lab .record>button {grid-column:2;grid-row:1/3}
+  .lab .record>.numbers {grid-column:1/-1}
+}
+.lab .record {gap:8px}
+.lab .record-actions button.remove {padding-inline:10px}
+.lab .step-actions {align-items:center; justify-content:space-between}
+.file-analysis details {margin:0}
+.file-analysis details:not([open]) summary {line-height:var(--control-height)}
+.file-analysis details[open] {flex-basis:100%}
+.lab .source-panel>.box {gap:10px}
+@container(max-width:650px){
+  .lab .source-options,.lab .sample-actions {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px}
+  .lab .sample-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab .source-options button,.lab .sample-actions button {width:100%; font-size:12px; padding:7px 4px; line-height:1.35}
+  .lab .source-options button {display:grid; grid-template-rows:auto 1fr; justify-items:center; gap:4px}
+  .lab .record-search input {width:100%}
+  .lab .file-analysis .lab-row label {flex:1 1 140px}
+  .lab .file-analysis :is(input,select) {width:100%}
+}
+
+/* The import preview should not grow to the height of the longest description. */
+.preview-heading {display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap}
+.preview-cell {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.lab .sample-preview table tr :is(th,td):nth-child(n) {min-width:105px; max-width:225px}
+.lab .sample-preview table tr :is(th,td).long-field {min-width:215px}
+.sample-preview td>span {max-width:205px; white-space:pre-wrap}
+.lab .mapping-values table tr td :is(input:not([type=checkbox]),select) {width:100%; max-width:240px}
+.lab .validation table tr :is(th,td):first-child {min-width:52px; width:52px; text-align:center}
+.lab .validation table tr :is(th,td):nth-child(2) {min-width:195px; width:32%}
+.lab .validation table tr :is(th,td):nth-child(3) {width:96px}
+.lab .validation table tr :is(th,td):last-child {width:175px}
+.lab .validation table tr td:last-child select {width:100%}
+.import-work .lab-row>label:has(>input[type=checkbox]) {min-height:var(--control-height)}
+.import-work .lab-grid>label {display:flex; flex-direction:column; justify-content:end}
+.step-count {display:none}
+@container(max-width:650px){
+  .step-count {display:block; margin-right:6px; font-size:12px; color:var(--muted)}
+  .lab .stages button:disabled:not(.active) {display:none}
+  .lab .stages button {padding:5px 8px}
+}
+@container(max-width:400px) {
+  .lab .stages {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px}
+  .lab .stages button {width:100%; padding-inline:3px}
+  .step-count {grid-column:1/-1}
+}

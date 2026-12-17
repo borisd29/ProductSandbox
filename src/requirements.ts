@@ -75,7 +75,8 @@ export function review(spec: Requirements = blankRequirements()) {
 }
 
 export function needsReview(items: Item[], scope: number[]) {
-  return items.filter(item => scope.includes(item.id) && !review(item.spec).complete)
+  const selected=new Set(scope)
+  return items.filter(item => selected.has(item.id) && !review(item.spec).complete)
 }
 
 const complete: Requirements = {
@@ -105,6 +106,12 @@ const partial: Requirements = {
     failure:{status:'missing'}, recovery:{status:'missing'},
     approval:{status:'excluded', reason:'The company provisions accounts before sign-in.'},
   },
+}
+
+export function portalRequirements(){
+  const report=structuredClone(complete)
+  report.story.benefit='I can review access requests offline'
+  return {login:structuredClone(partial),report}
 }
 
 export function seedExamples(items: Item[]): Item[] {

@@ -41,7 +41,7 @@ function workbook(bytes:Uint8Array):Book{
     return parser.parse(body)
   }
   const list=(a:any):any[]=>a==null?[]:Array.isArray(a)?a:[a]
-  const text=(x:any):string=>String(x?.['#text']??x??'').replace(/&(amp|quot|apos|lt|gt|#x[\da-f]+|#\d+);/gi,(_,s:string)=>
+  const text=(x:any):string=>String(x?.['#text']??(typeof x==='object'?'':x??'')).replace(/&(amp|quot|apos|lt|gt|#x[\da-f]+|#\d+);/gi,(_,s:string)=>
     ({amp:'&',lt:'<',gt:'>',quot:'"',apos:"'"} as Record<string,string>)[s]??String.fromCodePoint(s.startsWith('#x')?parseInt(s.slice(2),16):+s.slice(1)))
   const rich=(x:any)=>x?.r?list(x.r).map(r=>text(r.t)).join(''):text(x?.t)
   const book=xml('xl/workbook.xml').workbook
@@ -70,7 +70,7 @@ function workbook(bytes:Uint8Array):Book{
         while(line.length<=col)line.push('')
         const v=text(c.v), t=c['@t']
         if(t==='e')throw Error('Excel error at '+c['@r']+'. Correct the cell before import.')
-        line[col]=t==='s'?shared[+v]??'':t==='inlineStr'?rich(c.is):
+        line[col]=t==='s'?(v?shared[+v]??'':''):t==='inlineStr'?rich(c.is):
           v&&(!t||t==='n')&&dates[+c['@s']]?new Date(Math.round((+v-epoch)*86400000)).toISOString().replace('T00:00:00.000Z',''):v
       }
     }

@@ -148,3 +148,65 @@ test('XLSX handles sheet selection, shared strings, cached values, sparse rows a
   const book=read(zipSync(files),true)
   assert.deepEqual(book.sheets[1],{name:'Second',rows:[[],['Тест','','2024-01-01','4','']]})
 })
+
+test('employee portal samples preserve blank Excel cells, identities, units and dependencies',()=>{
+  const grid=examples['portal.xlsx']
+  assert.deepEqual(read(excel(grid),true).sheets[0].rows,grid)
+  assert.deepEqual(csv(safeCSV(examples['portal.csv'])).sheets[0].rows,grid)
+  const o=options(grid)
+  assert.ok(o.fields.every(k=>k!=='skip'))
+  const saved=save(o)
+  assert.deepEqual(saved.batches?.[0].projects,['ESS'])
+  assert.deepEqual(relationIndex(saved.items).needs.get(saved.items[1].id),[])
+  assert.deepEqual(relationIndex(saved.items).needs.get(saved.items[0].id),['ESS-22'])
+  const copy=save(options(examples['portal-updated.csv']),saved)
+  assert.equal(copy.items.length,saved.items.length)
+  assert.equal(copy.batches?.[0].updated,2)
+  assert.equal(copy.items[0].points,8)
+  const custom=examples['portal-custom.csv']
+  assert.equal(suggest(custom[0],custom.slice(1)).at(-1)?.level,'Unmapped')
+})
+test('unkeyed duplicate titles in the same file require a decision without mutating data',()=>{
+  const o=options([['Summary'],['Нов отчет'],[' НОВ ОТЧЕТ ']])
+  const rows=plan(demo,o)
+  assert.ok(rows[1].warnings.length)
+  assert.throws(()=>applyImport(demo,rows,o,'duplicate',''))
+  o.choices[1]='skip'
+  assert.equal(save(o).items.length,demo.items.length+1)
+})
+test('ambiguous stored IDs block updates instead of choosing the last match',()=>{
+  const data=save()
+  data.items[1].info!.issueId=data.items[0].info!.issueId
+  assert.match(plan(data,options())[0].errors.join(' '),/Duplicate source/)
+  assert.throws(()=>save(options(),data))
+})
+test('an explicit local Unassigned priority survives unchanged imports and triggers review on changes',()=>{
+  const data=save()
+  data.items[0].priority='Unassigned'
+  assert.equal(save(options(),data).items[0].priority,'Unassigned')
+  const rows=structuredClone(examples['jira.csv'])
+  rows[1][4]='Medium'
+  const result=plan(data,options(rows))
+  assert.ok(result[0].conflicts.includes('priority'))
+  assert.ok(result[0].errors.length)
+})
+test('only a confirmed import updates the exact mapping template and records partial undo',()=>{
+  const o=options()
+  const t={id:'a',headers:fingerprint(o.headers),fields:o.fields,settings:o.settings,name:'Weekly'}
+  const data={...demo,templates:[t,{...t,id:'b'}]}
+  const rows=plan(data,o)
+  const saved=applyImport(data,rows,o,'weekly.csv',t.name,t.id)
+  assert.equal(saved.templates?.[0].lastUsed,o.date)
+  assert.equal(saved.templates?.[1].lastUsed,undefined)
+  assert.ok(!('lastUsed' in t))
+  saved.items[0].title='Keep this local edit'
+  const undone=undoImport(saved,saved.batches![0],true)
+  assert.equal(undone.batches![0].retained,1)
+  assert.equal(undone.items[0].title,'Keep this local edit')
+})
+test('empty, malformed and binary files cannot produce a committed import',()=>{
+  assert.equal(csv('').sheets[0].rows.length,0)
+  assert.throws(()=>csv('Title,Summary\n"unclosed,test'))
+  assert.throws(()=>read(new Uint8Array([0,1,2]),false))
+  assert.throws(()=>applyImport(demo,[],options(),'empty',''))
+})

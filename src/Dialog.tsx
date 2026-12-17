@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type MouseEvent } from 'react'
 import { X } from 'lucide-react'
 
 function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
@@ -12,7 +12,11 @@ export function Dialog({ title, children, close, wide = false }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOutside = useRef(false)
-  useEffect(() => { ref.current?.showModal() }, [])
+  useLayoutEffect(() => {
+    const dialog=ref.current!
+    dialog.showModal()
+    return ()=>dialog.close()
+  }, [])
   return <dialog ref={ref} aria-label={title} onCancel={close}
     onPointerDown={event => { startedOutside.current = onBackdrop(event) }}
     onClick={event => {
@@ -20,7 +24,7 @@ export function Dialog({ title, children, close, wide = false }: {
       startedOutside.current = false
     }}
     className={wide ? 'wide' : ''}>
-    <div className="flex items-center justify-between mb-5">
+    <div className="dialog-heading">
       <h2>{title}</h2><button className="icon" aria-label="Close" onClick={close}><X /></button>
     </div>{children}
   </dialog>

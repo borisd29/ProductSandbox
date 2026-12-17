@@ -1,5 +1,5 @@
 import {estimate,summarize,type Item,type Scenario} from './model.ts'
-import {get,groups,names,put,relationIndex,type Model,type Preferences} from './schema.ts'
+import {get,groups,names,put,scopeChecks,relationIndex,type Model,type Preferences} from './schema.ts'
 
 export const methods=['RICE','ICE','WSJF','MoSCoW','Value vs Effort','Weighted'] as const
 export type Method=typeof methods[number]
@@ -36,10 +36,11 @@ export function options(k:string,p:Preferences){
 }
 export function invalid(k:string,v:string,p:Preferences){
   if(!v.trim())return 'Required'
+  if(k==='size'&&!(Number(v)>0))return 'Use a positive job size'
   const choices=options(k,p)
   if(choices)return choices.includes(v)?'':'Choose '+choices.join(', ')
   const x=Number(v)
-  if(!Number.isFinite(x))return 'Enter a number'
+  if(!Number.isFinite(x)||!/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i.test(v))return 'Enter a number'
   const criterion=activeModel(p).criteria.find(c=>c.id===k)
   if(criterion)return x<criterion.min||x>criterion.max?'Use '+criterion.min+' to '+criterion.max:''
   if(['ease','iceImpact','iceConfidence'].includes(k))return x<1||x>p.iceMax?'Use 1 to '+p.iceMax:''
@@ -62,6 +63,7 @@ const commitments: Record<string,string> = {
   "Won't Have This Time":'Leave this item out of this release. Reconsider it later.',
 }
 export function rate(item:Item,method:Method,p=defaults):Rating{
+  if(method==='Weighted'&&!validModel(activeModel(p)))return {item,missing:['Weights'],explain:'Set valid ranges and weights totaling 100% in Settings.'}
   const keys=inputs(method,p)
   const values=keys.map(k=>get(item,k))
   const missing=keys.flatMap((k,j)=>{
@@ -74,6 +76,7 @@ export function rate(item:Item,method:Method,p=defaults):Rating{
     ? {...result,explain:'Choose a category to show how important this item is for the release.'}
     : result
   const [a,b,c,d]=values.map(Number)
+  if(method==='RICE'&&!Number.isFinite(a*b*(c/100)/d))return {item,missing:['Effort'],explain:'Use a larger effort estimate. This score is too large to display.'}
   switch(method){
     case 'RICE':return {...result,score:a*b*(c/100)/d,explain:a+' × '+b+' × '+c+'% ÷ '+d}
     case 'ICE':return {...result,score:a*b*c,explain:a+' × '+b+' × '+c}
@@ -102,15 +105,15 @@ export function readiness(rows:Rating[]){
   return {complete,incomplete:rows.length-complete,percent:rows.length?Math.round(100*complete/rows.length):null}
 }
 export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boolean,leavesOnly:boolean){
-  const {parents,needs,resolve}=relationIndex(items)
+  const index=relationIndex(items)
+  const {parents,needs,resolve}=index
   const scope=new Set(scenario.scope), warnings=new Set<string>()
   const initial=new Set(scenario.scope)
   const byId=new Map(items.map(i=>[i.id,i]))
   const candidate=new Set([...scope,...ids])
-  const existing=summarize(items,scenario)
+  const existing=summarize(items,scenario,scopeChecks(items,scenario.scope,index))
   const alreadyIncluded=[...new Set(ids)].filter(id=>initial.has(id))
   const hasParentChoice=ids.some(id=>!initial.has(id)&&parents.get(id)?.some(child=>candidate.has(child.id)))
-  let overlap=false
   let remaining=existing.remaining
   const skipped=new Set<number>()
   function add(id:number,stack:Set<number>):boolean{
@@ -122,12 +125,11 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
       warnings.add('Parent already included for '+item.title);return false
     }
     const children=parents.get(id)??[]
-    if(children.some(c=>candidate.has(c.id)||scope.has(c.id))){
-      if(leavesOnly){warnings.add(item.title+' omitted to avoid counting parent and child.');return false}
-      warnings.add('Check overlapping estimates for '+item.title)
+    if(leavesOnly&&children.some(c=>candidate.has(c.id)||scope.has(c.id))){
+      warnings.add(item.title+' omitted because child work was selected.');return false
     }
     const amount=estimate(item,scenario.unit)
-    if(amount===undefined)warnings.add('Estimate needed — '+item.title)
+    if(greedy&&amount===undefined)warnings.add('Estimate needed — '+item.title)
     if(greedy&&existing.missing.length){
       warnings.add('Estimate the items already in this release before checking what fits.')
       return false
@@ -136,9 +138,9 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
     const path=new Set(stack).add(id)
     for(const ref of needs.get(id)??[]){
       const dep=resolve(item,ref)
-      if(!dep||!scope.has(dep.id)&&!(greedy?add(dep.id,path):candidate.has(dep.id))){
+      if(greedy&&(!dep||!scope.has(dep.id)&&!add(dep.id,path))){
         warnings.add(item.title+' needs '+(ref||'an unidentified dependency'))
-        if(greedy)return false
+        return false
       }
     }
     if(greedy&&(amount??0)>remaining+1e-8){
@@ -155,17 +157,14 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
       remaining=previous;skipped.add(id)
     }
   }
-  for(const id of scope){
-    const item=byId.get(id)
-    if(!item)continue
-    for(const r of needs.get(id)??[])if(!scope.has(resolve(item,r)?.id??-1))warnings.add(item.title+' needs '+r)
-    if(parents.get(id)?.some(c=>scope.has(c.id))){
-      overlap=true
-      warnings.add('Both parent and child selected — '+item.title)
-    }
-  }
   const plan={...scenario,scope:[...scope]}
+  const checks=scopeChecks(items,plan.scope,index)
+  const overlap=!!checks.excluded.size
+  for(const id of checks.excluded)warnings.add('Child estimates replace the parent estimate for '+byId.get(id)!.title+'.')
+  for(const warning of checks.conflicts)warnings.add(warning)
+  const stats=summarize(items,plan,checks)
+  if(!greedy)for(const item of stats.missing)warnings.add('Estimate needed — '+item.title)
   const added=plan.scope.filter(id=>!initial.has(id))
-  return {plan,existing,stats:summarize(items,plan),warnings:[...warnings],skipped:[...skipped],
+  return {plan,existing,stats,excluded:checks.excluded,warnings:[...warnings],skipped:[...skipped],
     alreadyIncluded,added,hasParentChoice,overlap}
 }

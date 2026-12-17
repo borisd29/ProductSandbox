@@ -65,13 +65,11 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;padding:12px
 .release-preview label:has(input) {display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;cursor:pointer}
 .release-preview label small {grid-column:2}
 @media(max-width:480px){
-  dialog.wide:has(.release-preview) {padding:16px}
   .lab.release-preview {gap:12px}
   .release-preview .comparison-stats {grid-template-columns:1fr minmax(0,1fr)}
-  .release-preview footer {position:sticky;bottom:-16px;background:white;padding:10px 0 16px;border-top:1px solid var(--line)}
 }
 
-.lab .home-release {gap:11px;background:linear-gradient(110deg,#fff 30%,#f4f8ff);border-color:#d4e1f7}
+.lab .home-release {gap:11px;background:white}
 .home-release h2 {margin-top:4px;font-size:21px}
 .home-release .gauge {height:12px}
 .lab .home-steps section {grid-template-rows:auto auto 1fr auto;gap:10px}
@@ -80,9 +78,8 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;padding:12px
 nav button.navlink {text-align:left}
 nav button.navlink:has(small) {height:55px}
 nav button.navlink small {font-size:11px;font-weight:430;color:#536783}
-.backlog-options {display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 22px 14px;font-size:12px;color:#485d7a}
+.backlog-options {display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:0 var(--panel-x) 12px;font-size:12px;color:#485d7a}
 .backlog-options small {flex:1 1 270px;overflow-wrap:anywhere}
-.backlog-options select {background:white;border:1px solid #c9d4e5;border-radius:6px;padding:5px}
 button.save-feedback {position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;max-width:90vw;background:#183150;color:white;height:auto;padding:12px 16px;box-shadow:0 5px 20px #13285625}
 .save-feedback span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .save-feedback svg {flex:none}
@@ -94,8 +91,6 @@ button.save-feedback {position:fixed;bottom:18px;left:50%;transform:translateX(-
   .lab .sheet[aria-label="Scoring table"] thead th:nth-child(2) {z-index:2}
 }
 @media(max-width:600px){
-  .backlog-options {padding:0 16px 14px}
-  header {gap:7px}
   header strong {overflow-wrap:anywhere}
   .lab .stages button:disabled:not(.active) {display:none}
   .lab .home-release .lab-row {align-items:center}

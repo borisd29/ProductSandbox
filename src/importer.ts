@@ -80,7 +80,14 @@ export function plan(data:Workspace,o:Options){
   if(!o.fields.includes('title')||conflicts(o.fields).some(Boolean))throw Error('Resolve field conflicts and map Title.')
   const pool=data.items.filter(i=>i.origin?.instance===s.instance&&i.origin?.system===s.system)
   const ids=['issueId','key','external']
-  const indexes=ids.map(k=>new Map(pool.filter(i=>get(i,k)).map(i=>[keyOf(i,k),i])))
+  const indexes=ids.map(k=>{
+    const index=new Map<string,Item|null>()
+    for(const i of pool)if(get(i,k)){
+      const key=keyOf(i,k)
+      index.set(key,index.has(key)?null:i)
+    }
+    return index
+  })
   const seen=new Set<string>(),used=new Set(data.items.map(i=>itemKey(i,data.prefix).toUpperCase()))
   const titles=new Set(data.items.map(i=>i.title.trim().toLowerCase()))
   const unkeyed=new Map<string,Item[]>()
@@ -96,7 +103,9 @@ export function plan(data:Workspace,o:Options){
     let excluded=decision==='skip'||['status','type'].some(k=>s.ignore.includes(valueKey(k,v[k])))
     if(!Object.keys(raw).length){excluded=true;info.push('Empty record.')}
     normalize(v,s,errors,warnings)
-    const matches=ids.map((k,j)=>indexes[j].get(v[k]?.toUpperCase())).filter((i):i is Item=>!!i)
+    const lookups=ids.map((k,j)=>indexes[j].get(v[k]?.toUpperCase()))
+    if(lookups.includes(null))errors.push('Duplicate source identifier in this project. Check the original records before updating.')
+    const matches=lookups.filter((i):i is Item=>!!i)
     const similar=unkeyed.get(v.title?.toLowerCase())
     const candidate=ids.every(k=>!v[k])&&similar?.length===1?similar[0]:undefined
     const before:Item|undefined=matches[0]??(decision==='link'?candidate:undefined)
@@ -113,9 +122,10 @@ export function plan(data:Workspace,o:Options){
         seen.add('id:'+before.id)
       }
     }
-    const uncertain=(!before&&titles.has(v.title?.toLowerCase()))||!!before&&!s.instance
+    const uncertain=(!before&&titles.has(v.title?.toLowerCase()))||!!before&&!s.instance.trim()
+    if(!excluded&&v.title)titles.add(v.title.toLowerCase())
     if(uncertain)warnings.push('Possible duplicate or missing source identifier. Confirm the match.')
-    if(uncertain&&!s.instance&&!o.confirmed&&before&&decision!=='link')errors.push('Confirm source identity or specify an instance.')
+    if(uncertain&&!s.instance.trim()&&!o.confirmed&&before&&decision!=='link')errors.push('Confirm source identity or specify an instance.')
     if((o.strategy==='Review individually'||uncertain&&!before)&&!decision)errors.push('Review and accept this row or exclude it.')
     if(!before&&ids.every(k=>!v[k]))info.push('No external ID. Future matches require review.')
     while(used.has(itemKey({id:next},data.prefix)))next++
@@ -124,7 +134,7 @@ export function plan(data:Workspace,o:Options){
     const baseline={...base}
     for(const [k,value] of Object.entries(v)){
       const current=get(item,k)
-      if(before&&current!==value&&current!==(base[k]??'')&&!(k==='priority'&&current==='Unassigned')){
+      if(before&&current!==value&&current!==(base[k]??'')&&!(k==='priority'&&current==='Unassigned'&&base[k]===undefined)){
         if(value===base[k]){info.push('Kept local '+(names[k]??k));continue}
         local.push(k)
         const resolution=choices[n+':'+k]??choices.all
@@ -141,7 +151,7 @@ export function plan(data:Workspace,o:Options){
     if(v.key&&(!before||before.customKey===get(before,'key'))&&/^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(v.key)&&!used.has(v.key))item={...item,customKey:v.key}
     used.add(itemKey(item,data.prefix))
     const changed=!before||!!diff.length||JSON.stringify(base)!==JSON.stringify(baseline)
-    if(changed)item={...item,origin:{system:s.system,instance:s.instance,batch:o.batch,date:o.date,baseline,raw,columns}}
+    if(changed)item={...item,origin:{system:s.system,instance:s.instance,batch:o.batch,date:o.date,baseline,raw:{...before?.origin?.raw,...raw},columns:{...before?.origin?.columns,...columns}}}
     if(item.value===undefined||item.points===undefined)info.push('Complete missing prioritization inputs in PriorityLab.')
     if(excluded){errors.length=0;warnings.length=0}
     return {n,item,before,candidate,status:excluded?'Excluded':!before?'New':changed?'Updated':'Unchanged',errors,warnings,info,conflicts:local,diff,excluded}
@@ -160,28 +170,32 @@ function stamp(i:Item){
   for(let n=0;n<str.length;n++){a=Math.imul(a,33)^str.charCodeAt(n);b=Math.imul(b,31)+str.charCodeAt(n)|0}
   return [a,b,str.length].join('.')
 }
-export function applyImport(data:Workspace,rows:Result[],o:Options,name:string,template:string):Workspace{
+export function applyImport(data:Workspace,rows:Result[],o:Options,name:string,template:string,templateId?:string):Workspace{
   if(!rows.length||rows.some(r=>r.errors.length))throw Error('Resolve all errors first.')
   const changes=rows.filter(r=>r.status==='New'||r.status==='Updated')
   const added=changes.filter(r=>!r.before).length
-  const batch:Batch={id:o.batch,date:o.date,name,instance:o.settings.instance,system:o.settings.system,strategy:o.strategy,template,
+  const projects=[...new Set(rows.filter(r=>!r.excluded).map(({item})=>get(item,'project')||get(item,'key').match(/^(.+)-\d+$/)?.[1]).filter((v):v is string=>!!v))]
+  const batch:Batch={projects,id:o.batch,date:o.date,name,instance:o.settings.instance,system:o.settings.system,strategy:o.strategy,template,
     added,updated:changes.length-added,skipped:rows.length-changes.length,errors:0,warnings:rows.reduce((n,r)=>n+r.warnings.length,0),
     changes:changes.map(r=>({id:r.item.id,before:r.before,after:stamp(r.item)}))}
   const byId=new Map(changes.map(r=>[r.item.id,r.item]))
-  return {...data,items:[...changes.filter(r=>!r.before).map(r=>r.item),...data.items.map(i=>byId.get(i.id)??i)],
+  return {...data,templates:data.templates?.map(t=>t.id===templateId?{...t,lastUsed:o.date}:t),items:[...changes.filter(r=>!r.before).map(r=>r.item),...data.items.map(i=>byId.get(i.id)??i)],
     nextId:Math.max(data.nextId,...changes.map(r=>r.item.id+1)),batches:[batch,...data.batches??[]]}
 }
 export function undoImport(data:Workspace,b:Batch,keepEdited=false):Workspace{
   if(b.undone)throw Error('Already undone.')
   const items=new Map(data.items.map(i=>[i.id,i]))
+  const scoped=new Set(data.scenarios.flatMap(s=>s.scope))
+  let retained=0
   for(const delta of b.changes){
     const current=items.get(delta.id)
-    if(!current||stamp(current)!==delta.after||!delta.before&&data.scenarios.some(s=>s.scope.includes(delta.id))){
+    if(!current||stamp(current)!==delta.after||!delta.before&&scoped.has(delta.id)){
       if(!keepEdited)throw Error('Some items were edited, removed or added to a release. Undo only unchanged items?')
+      retained++
       continue
     }
     if(delta.before)items.set(delta.id,delta.before)
     else items.delete(delta.id)
   }
-  return {...data,items:[...items.values()],batches:data.batches?.map(h=>h.id===b.id?{...h,undone:true,changes:[]}:h)}
+  return {...data,items:[...items.values()],batches:data.batches?.map(h=>h.id===b.id?{...h,undone:true,retained,changes:[]}:h)}
 }

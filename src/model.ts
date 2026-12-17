@@ -1,3 +1,4 @@
+import {scopeChecks} from './schema.ts'
 import type { Requirements } from './requirements.ts'
 import type { Batch, Template, Preferences, Origin, Values } from './schema.ts'
 
@@ -100,7 +101,7 @@ export function scopedItems(items: Item[], scenario: Scenario) {
   return items.filter(item => selected.has(item.id))
 }
 
-export function summarize(items: Item[], scenario: Scenario) {
+export function summarize(items: Item[], scenario: Scenario, checks=scopeChecks(items,scenario.scope)) {
   const included = scopedItems(items, scenario)
   const { unit } = scenario
   const scale = precision[unit]
@@ -109,6 +110,7 @@ export function summarize(items: Item[], scenario: Scenario) {
   const missing: Item[] = []
   let total = 0
   for (const item of included) {
+    if(checks.excluded.has(item.id))continue
     const amount = estimate(item, unit)
     if (amount === undefined) missing.push(item)
     else total += Math.round(amount * scale)
@@ -116,7 +118,7 @@ export function summarize(items: Item[], scenario: Scenario) {
   const value = backlogValue(included)
   const remaining = (limit - total) / scale
   return { unit, capacity, effort: total / scale, value, count: included.length, remaining, missing,
-    percent: total / limit * 100, overloaded: remaining < 0 }
+    percent: limit>0?total / limit * 100:0, overloaded: remaining < 0 }
 }
 
 export type Summary = ReturnType<typeof summarize>

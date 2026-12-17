@@ -16,7 +16,14 @@ const aliases:Record<string,string[]>={
 }
 export const norm=(s:string)=>s.toLowerCase().trim().replace(/[^\p{L}\d]+/gu,' ').trim().replace(/^custom\s*field\s*(?:\d+\s+)?(?=\D)/,'').trim()
 const fields=Object.entries(names).flatMap(([k,v])=>[v,...(aliases[k]??[])].map(h=>[k,norm(h)]))
-export const fingerprint=(headers:string[])=>headers.map((h,i)=>norm(h)+'#'+headers.slice(0,i).filter(x=>norm(x)===norm(h)).length)
+export function fingerprint(headers:string[]){
+  const seen=new Map<string,number>()
+  return headers.map(h=>{
+    const label=norm(h),n=seen.get(label)??0
+    seen.set(label,n+1)
+    return label+'#'+n
+  })
+}
 export function templateMatch(headers:string[],all:Template[],s:Settings){
   const keys=fingerprint(headers)
   return all.filter(t=>t.settings.system===s.system&&t.settings.instance===s.instance)

@@ -1,3 +1,4 @@
+import {PageHeading} from './PageHeading'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, CheckCheck, Search, ClipboardList, Lightbulb, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { itemKey, type Item } from './model'
@@ -21,6 +22,7 @@ type Props = {
   save: (spec: Requirements) => void
   add: () => void
   back: () => void
+  backlog: () => void
 }
 
 function FeaturePicker({items, prefix, item, select}: Pick<Props, 'items'|'prefix'|'select'> & {item: Item}) {
@@ -28,7 +30,8 @@ function FeaturePicker({items, prefix, item, select}: Pick<Props, 'items'|'prefi
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const list = useRef<HTMLUListElement>(null)
-  const matches = open ? searchFeatures(items, prefix, query) : []
+  const results = open ? searchFeatures(items, prefix, query) : []
+  const matches = results.slice(0,100)
   const highlighted = matches[index]
   useEffect(() => {
     if (!list.current) return
@@ -77,13 +80,14 @@ function FeaturePicker({items, prefix, item, select}: Pick<Props, 'items'|'prefi
             </li>
           })}
         </ul>
+        {results.length>100&&<p role="status">First 100 of {results.length} matches. Type more to narrow the list.</p>}
         {!matches.length && <p role="status">No matching features. Try another title or ID.</p>}
       </div>}
     </div>
   </div>
 }
 
-export function SpecProof({items, prefix, item, select, save, back, add}: Props) {
+export function SpecProof({items, prefix, item, select, save, back, backlog, add}: Props) {
   const [exclude, setExclude] = useState<Category>()
   const [remove, setRemove] = useState<number>()
   const spec = item?.spec ?? blankRequirements()
@@ -105,13 +109,10 @@ export function SpecProof({items, prefix, item, select, save, back, add}: Props)
   const next=[...items.slice(position+1),...items.slice(0,position)].find(i=>!review(i.spec).complete)
   const previous = exclude && coverage[exclude]
   return <div className="proof">
-    <div className="heading flex justify-between items-center flex-wrap gap-4">
-      <div><h1>SpecProof</h1><p>Find gaps in your requirements before planning a release.</p></div>
-      <div className="lab-row">
-        {next&&<button onClick={()=>{select(next.id);window.scrollTo(0,0)}}>Next item needing review</button>}
-        <button onClick={back}><ArrowLeft/>Open ScopeShift</button>
-      </div>
-    </div>
+    <PageHeading title="SpecProof" description="Check the user story, acceptance criteria and scenario coverage for a feature.">
+      {item&&<button onClick={backlog}><ArrowLeft/>View backlog item</button>}
+      <button onClick={back}>Open ScopeShift</button>
+    </PageHeading>
     {!item ? <section className="proof-card"><h2>No backlog items yet</h2><p>Add a feature to start writing requirements.</p><button className="primary mt-3" onClick={add}><Plus/>Add item</button></section> : <>
       <section className="proof-card feature-summary">
         <FeaturePicker items={items} prefix={prefix} item={item} select={select}/>
@@ -119,6 +120,12 @@ export function SpecProof({items, prefix, item, select, save, back, add}: Props)
           <div><small>Business value</small><strong>{item.value===undefined?'Not scored':item.value+'/100'}</strong></div>
           <div><small>Story points</small><strong>{item.points ?? 'Unestimated'}</strong></div>
           <div><small>Priority</small><span className={'priority ' + item.priority}><i/>{item.priority}</span></div>
+        </div>
+        <div className="proof-links">
+          <button className="guide-link" onClick={()=>jump("role")}>Story fields <strong>{Object.values(story).filter(v=>v.trim()).length}/3</strong></button>
+          <button className="guide-link" onClick={()=>jump("criteria")}>Verified criteria <strong>{criteria.length?criteria.filter(c=>c.verified).length+'/'+criteria.length:'Add first'}</strong></button>
+          <button className="guide-link" onClick={()=>jump("checklist")}>Coverage <strong>{applicable?covered+'/'+applicable:'N/A'}</strong></button>
+          {next&&<button className="compact" onClick={()=>{select(next.id);window.scrollTo(0,0)}}>Next item needing review</button>}
         </div>
       </section>
       <div className="proof-grid">
@@ -147,13 +154,13 @@ export function SpecProof({items, prefix, item, select, save, back, add}: Props)
               <p>Mark Verified after checking the expected behavior with your team.</p>
             </details>
             {!criteria.length && <p className="mt-4">Add an example of a starting condition, a user action and an observable result.</p>}
-            {criteria.map((criterion,index) => <fieldset className="criterion" key={index}>
+            {criteria.map((criterion,index) => <fieldset className="criterion" key={criterion.id??index}>
               <legend className="sr-only">Criterion {index+1}</legend>
               <div className="flex items-center gap-3">
                 <strong>Criterion {index+1}</strong>
-                <label className="ml-auto flex items-center gap-2"><input type="checkbox" checked={criterion.verified} disabled={!filled(criterion)}
+                <label className="verify-check ml-auto"><input type="checkbox" checked={criterion.verified} disabled={!filled(criterion)}
                   onChange={e => changeCriterion(index,{verified:e.target.checked})}/> Verified</label>
-                <button className="icon" aria-label={'Delete criterion '+(index+1)} onClick={() => setRemove(index)}><Trash2/></button>
+                <button className="guide-link" aria-label={'Delete criterion '+(index+1)} onClick={() => setRemove(index)}><Trash2/>Delete</button>
               </div>
               {steps.map(step => <label key={step}>{step[0].toUpperCase()+step.slice(1)}
                 <textarea autoComplete="off" rows={2} id={step==='given' ? 'proof-criterion-'+index : undefined}
@@ -188,7 +195,7 @@ export function SpecProof({items, prefix, item, select, save, back, add}: Props)
         </div>
         <div className="proof-side">
           <section className="proof-card">
-            <h2>Scenario coverage</h2>
+            <h2>Readiness summary</h2>
             <div className="score" aria-live="polite">
               <b>{score === null ? 'No score' : score+'%'}</b>
               <span>{covered} of {applicable} applicable</span>

@@ -1,3 +1,4 @@
+import {scopeChecks} from './schema'
 import { backlogValue, valueShare, itemKey } from './model'
 import { capacityStatus, estimate, formatEffort, hoursPerDay, units, demo, formatUsage, scopedItems, summarize, type Item, type Scenario } from './model'
 
@@ -9,7 +10,7 @@ function Scenarios() {
   ]
   return <>
     <p>A scenario saves a selection of backlog items and a team capacity. Every plan uses the same calculations. You choose the items yourself.</p>
-    <p><strong>Original demo plans</strong><br/>Your edits may change these totals.</p>
+    <p><strong>Original workspace examples</strong><br/>The separate employee portal demo uses Spring and Summer plans. Your edits may change these totals.</p>
     {demo.scenarios.map((plan, index) => {
       const stats = summarize(demo.items, plan)
       return <div key={plan.name} className="guide-example">
@@ -83,8 +84,10 @@ function Coverage({ items, scenario, prefix }: Plan) {
   if (!items.length) return <p>Add a backlog item to see how much of the total value your plan includes.</p>
   const stats = summarize(items, scenario)
   const total = backlogValue(items)
-  const remaining = items.filter(i => !scenario.scope.includes(i.id)).sort((a,b) => (b.value??-1) - (a.value??-1))
-  const fits = remaining.find(item => item.value!==undefined&&(estimate(item, scenario.unit) ?? Infinity) <= stats.remaining)
+  if(!total)return <p>There are no business value scores yet. Use Add value in the backlog to rate an item from 1 to 100. The share appears once you have scored at least one item.</p>
+  const inScope=new Set(scenario.scope)
+  const remaining = items.filter(i => !inScope.has(i.id)).sort((a,b) => (b.value??-1) - (a.value??-1))
+  const fits = items.some(i=>i.info?.parent||i.info?.epic||i.info?.depends||i.info?.blocks)?undefined:remaining.find(item => item.value!==undefined&&(estimate(item, scenario.unit) ?? Infinity) <= stats.remaining)
   return <>
     <div className="guide-example">
       <strong>{scenario.name} includes {valueShare(stats.value, total)} of the backlog’s estimated business value.</strong>
@@ -111,8 +114,9 @@ function Calculations({ items, scenario, prefix }: Plan) {
   const selected = scopedItems(items, scenario)
   const stats = summarize(items, scenario)
   const { unit, missing, capacity, effort } = stats
-  const amounts = selected.map(item => estimate(item, unit)).filter(amount => amount !== undefined)
-  const sum = (numbers: number[]) => numbers.length > 1 ? numbers.join(' + ') + ' = ' : ''
+  const {excluded}=scopeChecks(items,scenario.scope)
+  const amounts = selected.filter(i=>!excluded.has(i.id)).map(item => estimate(item, unit)).filter(amount => amount !== undefined)
+  const sum = (numbers: number[]) => numbers.length > 50 ? numbers.length+' scores or estimates added = ' : numbers.length > 1 ? numbers.join(' + ') + ' = ' : ''
   return <>
     <p><strong>{scenario.name}</strong><br/>{stats.count} of {items.length} items selected</p>
     <p>Only checked items count, including those hidden by search or filters. Priority helps you choose work and has no weight in these formulas.</p>
@@ -120,7 +124,7 @@ function Calculations({ items, scenario, prefix }: Plan) {
     {missing.length > 0 && <p className="unit-note">Partial estimate. Add {units[unit].toLowerCase()} for {missing.map(item => itemKey(item, prefix)).join(', ')} to see final capacity usage.</p>}
     <dl className="guide-math">
       <dt>{missing.length ? 'Known' : 'Total'} effort = sum of {units[unit].toLowerCase()} for selected items</dt>
-      <dd>{sum(amounts)}<strong>{formatEffort(effort, unit)}</strong></dd>
+      <dd>{!!excluded.size&&<p>Selected children replace {excluded.size} parent estimate(s). Only selected descendants contribute effort. Review any remaining work separately.</p>}{sum(amounts)}<strong>{formatEffort(effort, unit)}</strong></dd>
       {!missing.length && <>
         <dt>Capacity used (%) = total effort ÷ team capacity × 100</dt>
         <dd>{effort} ÷ {capacity} × 100 → <strong>{formatUsage(stats.percent)}</strong></dd>
@@ -173,4 +177,24 @@ export function QuickGuide({ first, plan }: { first?: Topic; plan: Plan }) {
     {ordered.map(topic => <GuideSection key={topic} topic={topic} expanded={topic === first} plan={plan}/>)}
     <small className="mt-4">Plans stay in this browser on this site. Clearing site data removes your work.</small>
   </>
+}
+
+const workflow=[
+  ['Overview','Choose a workspace','Select the workspace name at the top right to switch between My workspace and Demo workspace. Reset or delete demo data there. Only the current workspace is affected.'],
+  ['Smart Import','Export from Jira','Filter issues by project. Export a CSV with issue key, ID, summary, estimates and any dependency fields.'],
+  ['Smart Import','Choose a file','Drop a CSV or XLSX file. You can also paste a table or type items manually.'],
+  ['Smart Import','Check field matches','Reuse the source identifier. If the columns match, go directly to preview.'],
+  ['Smart Import','Resolve uncertain matches','Review flagged columns against the samples. Choose a destination, keep a custom field or ignore a column.'],
+  ['Smart Import','Confirm the import','Check new and updated rows. Resolve duplicates and local edits before confirming. Save a template for next time.'],
+  ['PriorityLab','Prioritize work','Pick a framework. Fill missing fields and check the formula. What-if changes stay temporary until applied.'],
+  ['SpecProof','Review requirements','Find a feature, describe the user goal, verify examples and assess scenario coverage.'],
+  ['PriorityLab','Send work to ScopeShift','Select ranked items, preview their effect on a scenario and confirm the additions.'],
+  ['ScopeShift','Review the release','Check blockers, missing estimates and remaining capacity. Copy a scenario to explore another plan.']
+] as const
+
+export function WorkflowGuide({open}:{open:(screen:import('./schema').Screen)=>void}){
+  return <ol className="workflow">{workflow.map(([screen,title,text],j)=><li key={title}>
+    <div><strong>{j+1}. {title}</strong><p>{text}</p></div>
+    <button className="guide-link" onClick={()=>open(screen)}>{screen}</button>
+  </li>)}</ol>
 }
