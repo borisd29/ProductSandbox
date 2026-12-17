@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react'
+import {useEffect,useMemo,useState} from 'react'
 import {ArrowUpDown,SlidersHorizontal,Upload} from 'lucide-react'
 import {Dialog} from './Dialog'
 import {itemKey,type Item,type Workspace} from './model'
@@ -31,6 +31,8 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
   const [simulation,simulate]=useState<Workspace>(),[undo,remember]=useState<Workspace>()
   const [comparison,compare]=useState(false)
   const active=simulation??data,p=active.preferences??defaults
+  const temporary=!!simulation&&simulation!==data
+  useEffect(()=>{props.draftChanged(temporary);return ()=>props.draftChanged(false)},[temporary,props.draftChanged])
   const columns=inputs(method,p)
   const [bulkField,target]=useState(''),[source,map]=useState(''),[bulk,set]=useState('')
   const [error,problem]=useState('')
@@ -48,6 +50,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
   const maps=all.map(rows=>new Map(rows.map(r=>[r.item.id,r])))
   const stats=all.map(readiness)
   const max=Math.max(...stats.map(s=>s.complete))
+  const bestCoverage=methods[stats.findIndex(s=>s.complete===max)]
   const recommendation=objective==='Best coverage'?stats.findIndex(s=>s.complete===max):['Growth','Experiments','Cost of delay','Release commitments','Quick wins','Strategic goals'].indexOf(objective)
   const close=()=>{open('');warn('')}
   const apply=(w:Workspace)=>{
@@ -120,7 +123,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
     if(confirm('Apply pasted values to '+changes.size+' items?'))update(active.items.map(i=>changes.get(i.id)??i))
   }
   return <div className="lab">
-    <div className="lab-row"><div className="mr-auto"><h1>PriorityLab</h1><p>Score the shared backlog and compare your release options.</p></div>
+    <div className="lab-row"><div className="mr-auto"><h1>PriorityLab</h1><p>Choose a scoring method, fill in the missing inputs and select work for a release.</p></div>
       <button onClick={()=>go('Smart Import')}><Upload/>Import Backlog</button>
       <button className="primary" onClick={()=>compare(!comparison)}><ArrowUpDown/>{comparison?'Edit scores':'Compare frameworks'}</button>
     </div>
@@ -132,8 +135,19 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
         <button disabled={!undo} onClick={()=>{if(undo){if(simulation)simulate(undo);else change(undo);remember(undefined)}}}>Undo last edit</button>
         <div className="ml-auto"><b>{stats[index].complete} of {list.length} ready for {methodTitle}</b><progress className="block" max={100} value={stats[index].percent??0}/></div>
       </div>
-      <p>{guides[method][1]}</p>
+      <div className="box">
+        <strong>{guides[method][0]}</strong>
+        <p>{guides[method][1]}</p>
+        <details><summary>How do I fill in these fields?</summary><p>{guides[method][2]}</p>
+          <p>Enter or click outside a field to save. Use What-if mode to try edits without saving them. Select rows before applying changes.</p>
+        </details>
+        {!!stats[index].incomplete&&filter!=='Incomplete'&&<button className="guide-link" onClick={()=>{setFilter('Incomplete');search('');move(0)}}>Show items with missing inputs ({stats[index].incomplete})</button>}
+      </div>
       {method==='RICE'&&p.ricePoints&&<p className="caution">Adapted RICE divides by story points. Compare only with other estimates on this scale.</p>}
+      {list.length>0&&stats[index].complete===0&&max>0&&<div className="unit-note">
+        No items have all the inputs for {methodTitle}. {bestCoverage} can use the data you have.
+        <button className="guide-link ml-2" onClick={()=>{chooseMethod(bestCoverage);setFilter('All items');search('')}}>Use {bestCoverage} ({max} ready)</button>
+      </div>}
       <details><summary>Which prioritization framework should I use?</summary>
         <label>Decision objective<select value={objective} onChange={e=>aim(e.target.value)}>{['Best coverage','Growth','Experiments','Cost of delay','Release commitments','Quick wins','Strategic goals'].map(x=><option key={x}>{x}</option>)}</select></label>
         <p>{max||objective!=='Best coverage'?methods[recommendation]+' — '+(objective==='Best coverage'?'most complete inputs in the backlog. ':guides[methods[recommendation]][0]):'Start by adding business value and story points for the matrix.'}</p>
@@ -162,8 +176,9 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
         <label>Search backlog<input autoComplete="off" type="search" value={query} onChange={e=>{search(e.target.value);move(0)}}/></label>
         <label>Filter<select value={filter} onChange={e=>{setFilter(e.target.value);move(0)}}>{['All items','Incomplete','Ready','Selected','Review later','Requirements gaps','High priority'].map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Sort<select value={sort} onChange={e=>order(e.target.value)}>{['Priority order','Title','Reverse order','Business value'].map(k=><option key={k}>{k}</option>)}</select></label>
-        <button onClick={()=>select(filtered.map(r=>r.item.id))}>Select filtered</button><button disabled={!selected.length} onClick={()=>select([])}>Clear ({selected.length})</button>
+        <button onClick={()=>select(filtered.map(r=>r.item.id))}>Select all {filtered.length} results</button><button disabled={!selected.length} onClick={()=>select([])}>Clear ({selected.length})</button>
       </div>
+      <small role="status">Showing {filtered.length} of {list.length} items. {included.length>0&&<>Selected {included.length} across all pages, including {included.filter(r=>!filtered.includes(r)).length} outside this filter. </>}Scroll across the table to see all fields.</small>
       <div className="lab-row">
         <button disabled={!selected.length} onClick={()=>{map('');set('');open('bulk')}}>Bulk edit</button>
         <button className="primary" disabled={!included.length||!!simulation} onClick={()=>open('release')}>Send to ScopeShift ({included.length})</button>
@@ -178,8 +193,8 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
         <div className="lab-row">{columns.map(k=><label key={k}><input type="checkbox" checked={!hidden.includes(k)} onChange={e=>hide(e.target.checked?hidden.filter(x=>x!==k):[...hidden,k])}/>{label(k,p)}</label>)}</div>
       </details>}
       {message&&<p role="alert" className="problem">{message}</p>}
-      {!filtered.length?<p>No matching work items. Change the filter, import a backlog or add a new item.</p>:
-      <div className="sheet"><table><thead><tr><th>Selected</th><th>Work item</th>
+      {!filtered.length?<div className="box">{list.length?<><p>{filter==='Incomplete'&&!stats[index].incomplete?'All items have the inputs for this method.':'No items match your search and filter.'}</p><button onClick={()=>{search('');setFilter('All items');move(0)}}>Show all items</button></>:<><p>Your backlog is empty. Add an item before scoring.</p><button onClick={()=>edit()}>Add item</button></>}</div>:
+      <div className="sheet" tabIndex={0} role="region" aria-label="Scoring table"><table><thead><tr><th>Selected</th><th>Work item</th>
         {comparison?<><th>Jira priority</th>{methods.map(m=><th key={m}>{m}</th>)}<th>Highlights</th></>:<>
           {showResult&&<th>Result</th>}{shown.map(k=><th key={k} title={activeModel(p).criteria.find(c=>c.id===k)?.description||guides[method][2]}>{k==='moscow'?'MoSCoW category':label(k,p)}</th>)}
           <th>{method==='MoSCoW'?'What this means':method==='Value vs Effort'?'Quadrant and gaps':'Calculation and gaps'}</th><th>Review later</th>
@@ -203,7 +218,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
                       onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
                       onBlur={e=>{const x=e.target.value.trim().replace(',','.');if(x===v)return
                         const issue=x&&invalid(k,x,p)
-                        if(issue){problem(name+' — '+issue);e.target.value=v;return}
+                        if(issue){problem(name+' — '+issue+'. The previous value was kept.');e.target.value=v;return}
                         problem('');write(i.id,k,x)
                       }}/>}
                   {k==='effort'&&v&&get(i,'effortUnit')!=='Person-months'&&<button className="guide-link" onClick={()=>write(i.id,k,v)}>Confirm person-months</button>}

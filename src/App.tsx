@@ -32,6 +32,7 @@ function Gauge({ percent }: { percent: number }) {
 
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'clearDemo' | 'help' | 'deleteScenario' | 'keys'
 
+const navHints:Partial<Record<Screen,string>>={PriorityLab:'Rank work items',ScopeShift:'Plan a release',SpecProof:'Check requirements','Smart Import':'Add items in bulk'}
 const destinations=[
   ['Overview',LayoutDashboard],['Product Backlog',ListTodo],['PriorityLab',ListChecks],['ScopeShift',Layers],['SpecProof',FileCheck2],
   ['Smart Import',Upload],['Import History',History],['Mapping Templates',TableProperties],
@@ -75,6 +76,21 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
   const [editing, edit] = useState<Item>()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('All items')
+  const [sort,setSort]=useState('Default order')
+  const [feedback,announce]=useState('')
+  const [dirty,draftChanged]=useState(false)
+  const [destination,setDestination]=useState<{screen:Screen;id?:number;switchProject?:boolean}>()
+  useEffect(()=>{
+    if(!dirty)return
+    const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=true}
+    window.addEventListener('beforeunload',warn)
+    return ()=>window.removeEventListener('beforeunload',warn)
+  },[dirty])
+  useEffect(()=>{
+    if(!feedback)return
+    const timer=setTimeout(()=>announce(''),4500)
+    return ()=>clearTimeout(timer)
+  },[feedback])
   const [menu, setMenu] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
   const { scenarios, items, active } = data
@@ -85,9 +101,13 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
   const feature = items.find(i => i.id === featureId) ?? items[0]
   const gaps = needsReview(items, scenario.scope)
   function go(screen:Screen,id?:number){
-    setFeatureId(id);setPage(screen);setMenu(false);bump(x=>x+1);clearFilters();window.scrollTo(0,0)
+    if(dirty){setMenu(false);setDestination({screen,id});return}
+    visit(screen,id)
   }
-  const props={data,commit,change:setData,go,edit:openItem}
+  function visit(screen:Screen,id?:number){
+    announce('');setFeatureId(id);setPage(screen);setMenu(false);bump(x=>x+1);clearFilters();window.scrollTo(0,0)
+  }
+  const props={data,commit,change:setData,go,edit:openItem,draftChanged}
   function navigate(toProof:boolean,id?:number){go(toProof?'SpecProof':'ScopeShift',id)}
   const stats = summarize(items, scenario)
   const overlaps=page==='ScopeShift'?[...relationIndex(items).parents].filter(([id,kids])=>scenario.scope.includes(id)&&kids.some(c=>scenario.scope.includes(c.id))).map(([id])=>id):[]
@@ -109,9 +129,11 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
     setLastIncluded(ids.has(id) ? undefined : id)
     if (ids.has(id)) ids.delete(id)
     else ids.add(id)
+    const impact=summarize(items,{...scenario,scope:[...ids]})
+    announce(itemKey(items.find(i=>i.id===id)!,prefix)+(ids.has(id)?' added. ':' removed from release. ')+capacityStatus(impact)+'.')
     update({ scope: [...ids] })
   }
-  function clearFilters() { setSearch(''); setFilter('All items') }
+  function clearFilters() { setSearch(''); setFilter('All items');setSort('Default order') }
   function close() { show(undefined) }
   function openItem(item?: Item) { edit(item); show('item') }
   function guide(first?: Topic) {
@@ -163,14 +185,19 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         clearFilters()
       } else update({ ...plan, name, sample:undefined })
     }
+    announce(modal==='item'?(editing?'Updated ':'Added ')+name+'.':modal==='new'?'Created '+name+'.':'Changes applied.')
     close()
   }
   const visible = items.filter(i => {
     const included = scenario.scope.includes(i.id)
     return (itemKey(i, prefix) + ' ' + i.title+' '+get(i,'key')).toLowerCase().includes(search.trim().toLowerCase()) &&
       (filter === 'All items' || filter === i.priority || (filter === 'In scope' && included) ||
-        (filter === 'Out of scope' && !included))
-  })
+        (filter === 'Out of scope' && !included) || (filter==='Missing estimate'&&estimate(i,unit)===undefined) ||
+        (filter==='Missing value'&&i.value===undefined)||(filter==='Needs review'&&!review(i.spec).complete))
+  }).sort((a,b)=>sort==='Highest value'?(b.value??-1)-(a.value??-1):
+    sort==='Lowest effort'?(estimate(a,unit)??Infinity)-(estimate(b,unit)??Infinity):
+    sort==='Priority'?priorities.indexOf(a.priority)-priorities.indexOf(b.priority):
+    sort==='Title'?a.title.localeCompare(b.title):0)
   const actions = (label: string, run?: () => void, danger = false) =>
     <footer><button type="button" onClick={close}>Cancel</button>
       <button className={danger ? 'danger' : 'primary'} type={run ? 'button' : 'submit'} onClick={run}>{label}</button></footer>
@@ -183,7 +210,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         <div className="eyebrow">Workspace</div>
         {destinations.map(([screen,Icon])=><div key={screen}>
           {screen==='Smart Import'&&<div className="eyebrow mt-6">Data management</div>}
-          <button className={'navlink '+(page===screen?'current':'')} aria-current={page===screen?'page':undefined} onClick={()=>go(screen)}><Icon/>{screen}</button>
+          <button className={'navlink '+(page===screen?'current':'')} aria-label={screen} aria-current={page===screen?'page':undefined} onClick={()=>page===screen?setMenu(false):go(screen)}><Icon/><span>{screen}{navHints[screen]&&<small>{navHints[screen]}</small>}</span></button>
         </div>)}
       </nav>
       <div className="mt-auto p-4">
@@ -198,22 +225,24 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         <button className="icon desktop" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeft/></button>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
         <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{page}</strong>
+        <button className="guide-link" aria-label="Help for this page" onClick={()=>guide()}><CircleHelp/></button>
         <div className="ml-auto flex items-center gap-2 text-xs">
           {saving?'Saving…':saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
+        {feedback&&saved&&<button className="save-feedback" onClick={()=>announce('')}><CircleCheck/><span role="status">{feedback}</span> ×</button>}
         {!saved && <p className="warning mb-4">Changes could not be saved. Back up your project from Overview and check browser storage.</p>}
-        {project==='demo'&&<div className="unit-note mb-4">Synthetic demo project <button className="guide-link ml-3" onClick={switchProject}>Return to my workspace</button></div>}
+        {project==='demo'&&<div className="unit-note mb-4">Synthetic demo project <button className="guide-link ml-3" onClick={()=>dirty?setDestination({screen:'Overview',switchProject:true}):switchProject()}>Return to my workspace</button></div>}
         {page==='Overview'?<Overview {...props} project={project} switchProject={switchProject}/>:
           page==='PriorityLab'?<PriorityLab {...props} key={version} incomplete={featureId===-1}/>:
           page==='Smart Import'?<Importer {...props} key={version} start={featureId}/>:
           page==='Import History'?<HistoryView {...props}/>:page==='Mapping Templates'?<Templates {...props}/>:
-          proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+          proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)} add={()=>openItem()}
           save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
         {page==='ScopeShift'?<>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
-          <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
+          <div><h1>ScopeShift</h1><p>Select work below to see how much capacity it uses. Create a scenario to try a different plan.</p></div>
           <div className="flex gap-2.5 flex-wrap">
             <button onClick={() => show('compare')}><GitCompare/>Compare scenarios</button>
             <button className="primary" onClick={() => show('new')}><Plus/>New scenario</button>
@@ -275,18 +304,23 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
           </div>
         </section>
 
-        </>:<div className="heading"><h1>Product Backlog</h1><p>Manage shared work items. Scope checkboxes change {scenario.name}.</p></div>}
+        </>:<div className="heading"><h1>Product Backlog</h1><p>Select a title to edit it. Changes to item details apply across all releases.</p></div>}
         <section className="backlog">
           <div className="toolbar flex items-center gap-2.5 flex-wrap">
-            <h2>Product backlog</h2><span className="count">{items.length}</span>
+            <h2>{page==='ScopeShift'?'Choose release items':'Work items'}</h2><span className="count" aria-live="polite">{visible.length===items.length?items.length:visible.length+' of '+items.length}</span>
             <button className="guide-link" onClick={() => show('keys')}><Hash/>Item IDs</button>
             <label className="search"><Search/><input autoComplete="off" type="search" aria-label="Search backlog" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)}/></label>
             <div className="selector compact control"><ListFilter/>{filter === 'All items' ? 'Filter' : filter}
               <select aria-label="Filter backlog" value={filter} onChange={e => setFilter(e.target.value)}>
-                {['All items','In scope','Out of scope',...priorities].map(v => <option key={v}>{v}</option>)}
+                {['All items','In scope','Out of scope','Missing estimate','Missing value','Needs review',...priorities].map(v => <option key={v}>{v}</option>)}
               </select>
             </div>
             <button className="compact" onClick={()=>go("Smart Import")}><Upload/>Import Backlog</button><button className="compact primary" onClick={() => openItem()}><Plus/>Add item</button>
+          </div>
+          <div className="backlog-options">
+            <small>Check an item to include it in <strong>{scenario.name}</strong>. Select its readiness score to review requirements.</small>
+            <label>Sort by <select value={sort} onChange={e=>setSort(e.target.value)}>{['Default order','Priority','Highest value','Lowest effort','Title'].map(v=><option key={v}>{v}</option>)}</select></label>
+            {(search||filter!=='All items'||sort!=='Default order')&&<button className="guide-link" onClick={clearFilters}>Reset view</button>}
           </div>
           <div className="overflow-x-auto">
             <table><thead><tr><th>Scope</th><th>Backlog item</th><th>Priority</th><th>{units[unit]}</th><th>Business value</th><th>Readiness</th><th aria-label="Edit"/></tr></thead>
@@ -303,7 +337,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
                   <td>{amount === undefined
                     ? <button className="guide-link" aria-label={'Estimate ' + i.title} onClick={open}>Estimate</button>
                     : <><span className="points">{amount}</span><span className="point-unit"> {effortLabel(unit, amount)}</span></>}</td>
-                  <td><div className="value">{i.value??'—'}<span><i style={{width: (i.value??0) + '%'}}/></span></div></td>
+                  <td>{i.value===undefined?<button className="guide-link" onClick={open} aria-label={'Score value for '+i.title}>Add value</button>:<div className="value">{i.value}<span><i style={{width: i.value + '%'}}/></span></div>}</td>
                   <td className="proof-cell"><button className={'readiness' + (readiness.complete ? ' done' : '')}
                     title={readiness.complete ? 'Open SpecProof' : 'Requirements review needed'}
                     aria-label={'Review requirements for ' + i.title + ', ' + label + (readiness.complete ? '' : ', incomplete')}
@@ -342,6 +376,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
     </Dialog>}
     {modal === 'item' && <Dialog title={editing ? 'Edit ' + itemKey(editing, prefix) : 'Add backlog item'} close={close}>
       <form autoComplete="off" onSubmit={submit}>
+        <small>Only the title is required. You can add estimates and value later.</small>
         <label>Item title<input autoComplete="off" required pattern=".*\S.*" name="name" maxLength={500} defaultValue={editing?.title}/></label>
         <label>Description<textarea autoComplete="off" name="description" rows={2} defaultValue={editing?.info?.description}/></label>
         <label>Notes<textarea autoComplete="off" name="notes" rows={2} defaultValue={editing?.info?.notes}/></label>
@@ -396,7 +431,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
           try {
             await commit(preview.workspace)
             setLastIncluded(undefined)
-            go('Overview')
+            visit('Overview')
             close()
           } catch { setDemoError('Could not save this change. Check browser storage and try again.') }
           finally { setApplying(false) }
@@ -440,12 +475,27 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         </div>
       })}
     </Dialog>}
+    {destination&&<Dialog title="Leave this page?" close={()=>setDestination(undefined)}>
+      <p>{page==='PriorityLab'?'Your temporary What-if edits':'Your unfinished import'} will be discarded. Saved items will stay in your backlog.</p>
+      <footer><button onClick={()=>setDestination(undefined)}>Keep working</button>
+        <button className="danger" onClick={()=>{if(destination.switchProject)switchProject();else visit(destination.screen,destination.id);setDestination(undefined)}}>Discard and leave</button></footer>
+    </Dialog>}
     {modal === 'help' && <Dialog title={page+' quick guide'} close={close} wide>
       {proof ? <SpecGuide/> : page==='ScopeShift'||page==='Product Backlog'?<QuickGuide first={topic} plan={{items, scenario, prefix}}/>:
         <div className="grid gap-3">
-          <p>Choose Import Backlog to enter items manually, paste a table or select a local file. Review field matches and confirm the preview. Use a consistent source identifier for future updates.</p>
-          <p>PriorityLab ranks items with complete inputs. Choose a framework, enter missing values and use What-if mode to try changes before applying them.</p>
-          <p>Use SpecProof to check requirements and ScopeShift to plan a release. Back up the current project from Overview before clearing your browser data.</p>
+          {page==='PriorityLab'?<>
+            <p>Start with Value vs Effort if you already have story points and business value. Use RICE when you also know reach, impact, confidence and effort.</p>
+            <p>Use the Incomplete filter to find missing inputs. Select rows to edit several items or preview a release with Send to ScopeShift.</p>
+            <p>What-if mode keeps edits temporary. Select the changes you want to keep before applying.</p>
+          </>:page==='Overview'?<>
+            <p>Start with Add item or import several tasks. Each task appears across the same workspace.</p>
+            <p>Use PriorityLab to decide what matters, SpecProof to check what is missing and ScopeShift to see what fits.</p>
+            <p>Use Back up project to save a copy outside your browser.</p>
+          </>:<>
+            <p>Choose manual entry, paste a list or select a file. Each row becomes a work item. Only a title is required.</p>
+            <p>Mapping connects each source column to a field. Review uncertain matches and confirm the preview before saving.</p>
+            <p>For repeated imports, reuse the source identifier and save a mapping template. Import History lets you undo a batch while protecting later edits.</p>
+          </>}
         </div>}
     </Dialog>}
   </div>

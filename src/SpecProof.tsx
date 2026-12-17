@@ -19,6 +19,7 @@ type Props = {
   item: Item | undefined
   select: (id: number) => void
   save: (spec: Requirements) => void
+  add: () => void
   back: () => void
 }
 
@@ -82,7 +83,7 @@ function FeaturePicker({items, prefix, item, select}: Pick<Props, 'items'|'prefi
   </div>
 }
 
-export function SpecProof({items, prefix, item, select, save, back}: Props) {
+export function SpecProof({items, prefix, item, select, save, back, add}: Props) {
   const [exclude, setExclude] = useState<Category>()
   const [remove, setRemove] = useState<number>()
   const spec = item?.spec ?? blankRequirements()
@@ -100,13 +101,18 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
     target?.scrollIntoView({block:'center'})
     target?.focus({preventScroll:true})
   }
+  const position=items.findIndex(i=>i.id===item?.id)
+  const next=[...items.slice(position+1),...items.slice(0,position)].find(i=>!review(i.spec).complete)
   const previous = exclude && coverage[exclude]
   return <div className="proof">
     <div className="heading flex justify-between items-center flex-wrap gap-4">
       <div><h1>SpecProof</h1><p>Find gaps in your requirements before planning a release.</p></div>
-      <button onClick={back}><ArrowLeft/>Back to ScopeShift</button>
+      <div className="lab-row">
+        {next&&<button onClick={()=>{select(next.id);window.scrollTo(0,0)}}>Next item needing review</button>}
+        <button onClick={back}><ArrowLeft/>Open ScopeShift</button>
+      </div>
     </div>
-    {!item ? <section className="proof-card"><h2>No backlog items yet</h2><p>Add a feature in ScopeShift to start reviewing its requirements.</p></section> : <>
+    {!item ? <section className="proof-card"><h2>No backlog items yet</h2><p>Add a feature to start writing requirements.</p><button className="primary mt-3" onClick={add}><Plus/>Add item</button></section> : <>
       <section className="proof-card feature-summary">
         <FeaturePicker items={items} prefix={prefix} item={item} select={select}/>
         <div className="feature-data">
@@ -119,6 +125,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
         <div className="proof-editor">
           <section className="proof-card">
             <h2><ClipboardList/>User story</h2>
+            <p>Describe who needs this, what they want to do and why it matters.</p>
             <div className="story-fields">
               {(Object.keys(storyFields) as (keyof typeof storyFields)[]).map(field =>
                 <label key={field}>{storyFields[field]}
@@ -135,6 +142,10 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
                 requestAnimationFrame(() => jump('criterion-' + criteria.length))
               }}><Plus/>Add criterion</button>
             </div>
+            <details className="mt-3"><summary>How to write a testable example</summary>
+              <p><strong>Given</strong> I have filtered a report to five invoices, <strong>when</strong> I export the report, <strong>then</strong> the file contains only those five invoices.</p>
+              <p>Mark Verified after checking the expected behavior with your team.</p>
+            </details>
             {!criteria.length && <p className="mt-4">Add an example of a starting condition, a user action and an observable result.</p>}
             {criteria.map((criterion,index) => <fieldset className="criterion" key={index}>
               <legend className="sr-only">Criterion {index+1}</legend>
@@ -177,7 +188,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
         </div>
         <div className="proof-side">
           <section className="proof-card">
-            <h2>Requirements readiness</h2>
+            <h2>Scenario coverage</h2>
             <div className="score" aria-live="polite">
               <b>{score === null ? 'No score' : score+'%'}</b>
               <span>{covered} of {applicable} applicable</span>
@@ -186,16 +197,17 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
             <div className="score-counts">
               <span>{result.missing} missing</span><span>{result.unassessed} unassessed</span><span>{result.excluded} excluded</span>
             </div>
-            <small>Coverage alone cannot guarantee requirement quality.</small>
+            <small>The percentage measures checklist coverage only. Story and acceptance checks are separate.</small>
             <details><summary>How is this calculated?</summary>
               <p>Covered categories ÷ applicable categories × 100, rounded to the nearest whole percent. Not applicable categories are excluded with or without a reason. Missing and unassessed categories count as incomplete.</p>
               <p>Story fields and verified criteria are checked separately for release warnings. They do not affect the percentage.</p>
             </details>
           </section>
           <section className="proof-card">
-            <h2><Lightbulb/>Recommendations</h2>
+            <h2><Lightbulb/>Review tasks ({tips.length})</h2>
+            {score===100&&tips.length>0&&<p className="caution">All applicable scenarios are covered. The story or acceptance criteria still need attention.</p>}
             {!tips.length ? <p className="mt-3">All checks are complete. Review the examples with your team before committing.</p> :
-              <><small className="mt-2">Select a suggestion to review the related field.</small>
+              <><small className="mt-2">Select a task to jump to the field. Edits save automatically.</small>
                 <div className="tips">{tips.map(tip => <button key={tip.target} onClick={() => jump(tip.target)}>{tip.text}</button>)}</div></>}
           </section>
         </div>

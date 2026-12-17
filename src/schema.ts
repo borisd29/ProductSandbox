@@ -20,7 +20,7 @@ export type Preferences={
   valueCut:number; effortCut:number; mustLimit:number; models:Model[]; model:string
 }
 export type Screen='Overview'|'Product Backlog'|'PriorityLab'|'ScopeShift'|'SpecProof'|'Smart Import'|'Import History'|'Mapping Templates'
-export type Props={data:Workspace; change:(w:Workspace)=>void;commit:(w:Workspace)=>Promise<void>;go:(page:Screen,id?:number)=>void;edit:(i?:Item)=>void}
+export type Props={data:Workspace; change:(w:Workspace)=>void;commit:(w:Workspace)=>Promise<void>;go:(page:Screen,id?:number)=>void;edit:(i?:Item)=>void;draftChanged:(dirty:boolean)=>void}
 export const uid=()=>crypto.randomUUID()
 export const names:Values={
   title:'Title',key:'Jira issue key',issueId:'Jira issue ID',external:'External ID',project:'Project key',

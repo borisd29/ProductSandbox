@@ -22,7 +22,7 @@ function saveExample(file:string){
   a.href=URL.createObjectURL(new Blob([examples[file].map(r=>r.join(';')).join('\r\n')]))
   a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
-export function Importer({data,commit,go,start}:Props&{start?:number}){
+export function Importer({data,commit,go,start,draftChanged}:Props&{start?:number}){
   const [step,move]=useState(0),[mode,select]=useState(start===1?'Manual entry':start===2?'Paste table':'File')
   const [manualRows,setManual]=useState<Grid>([blank()]),[more,expand]=useState(false),[paste,type]=useState('')
   const [titlesOnly,plain]=useState(false)
@@ -40,7 +40,12 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
   const [valuesPage,valuesTurn]=useState(0)
   const [batch]=useState(uid),[date]=useState(()=>new Date().toISOString())
   const [report,setReport]=useState<Result[]>()
-  function jump(n:number){move(n);warn('');turn(0);valuesTurn(0);setOnly(false);window.scrollTo(0,0)}
+  const unfinished=step!==6&&(step>0||!!paste.trim()||manualRows.some(row=>row.some(v=>v.trim())))
+  useEffect(()=>{draftChanged(unfinished);return ()=>draftChanged(false)},[unfinished,draftChanged])
+  const [trail,setTrail]=useState<number[]>([])
+  function jump(n:number){
+    setTrail(n>step?[...trail,step]:trail.filter(v=>v<n))
+    move(n);warn('');turn(0);valuesTurn(0);setOnly(false);window.scrollTo(0,0)}
   function set(p:Partial<Settings>){configure({...settings,...p})}
   const sheet=book?.sheets.find(sh=>sh.name===settings.sheet)??book?.sheets[0]
   const headers=useMemo(()=>{
@@ -137,13 +142,14 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
     {results.some(r=>r.conflicts.length>0)&&<label>Local conflicts<select value={choices.all??''} onChange={e=>decide({...choices,all:e.target.value})}><option value="">Review individually</option><option value="local">Keep local values</option><option value="source">Use imported values</option></select></label>}
   </div>
   return <div className="lab">
-    <div><h1>Import Backlog</h1><p>Your files are processed locally in your browser. ProductSandbox does not upload your backlog to an external server.</p></div>
-    <div className="lab-row stages">{steps.map((k,j)=><button key={k} className={j===step?'active':''} disabled={j>=step||step===6||!!busy} onClick={()=>jump(j)}>{j+1}. {k}</button>)}</div>
+    <div><h1>Smart Import</h1><p>Files stay in your browser. Review the preview before saving. Leaving this page discards an unfinished import.</p></div>
+    <div className="lab-row stages">{steps.map((k,j)=><button key={k} className={j===step?'active':''} aria-current={j===step?'step':undefined} disabled={j>=step||step===6||!!busy} onClick={()=>jump(j)}>{j+1}. {k}</button>)}</div>
     {error&&<p className="warning" role="alert">{error}</p>}
     {busy&&<div role="status" className="lab-row"><progress/>{busy}{worker.current&&<button onClick={cancel}>Cancel</button>}</div>}
     <fieldset disabled={!!busy} className="lab">
     {step===0&&<section>
       <h2>How would you like to add work items?</h2>
+      <p>Choose File for Jira or Excel exports, Manual entry to type tasks, or Paste table for spreadsheet rows and lists of titles.</p>
       <div className="lab-row">{['File','Manual entry','Paste table'].map((m,i)=>{const Icon=[Upload,Plus,ClipboardPaste][i];return <button key={m} aria-pressed={mode===m} onClick={()=>{select(m);warn('')}}><Icon/>{m}</button>})}</div>
       {mode==='File'?<div className="drop" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(e.dataTransfer.files[0])void parseFile(e.dataTransfer.files[0])}}>
         <Upload/><h2>Drop a CSV or Excel file here</h2><p>CSV, TSV or XLSX up to 5 MB. Up to 5,000 items, 150 columns and 200,000 cells.</p>
@@ -161,14 +167,14 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
           <textarea autoComplete="off" maxLength={2000000} rows={8} placeholder={titlesOnly?'Improve onboarding\nFix export errors':'Title\tStory points\tBusiness value\nImprove onboarding\t5\t80'} value={paste} onChange={e=>type(e.target.value)}/></label>
       </>}
       {mode!=='File'&&<button className="primary" onClick={selectSource} disabled={mode==='Paste table'?!paste.trim():!manualRows.some(r=>r.some(Boolean))}>Review items <ArrowRight/></button>}
-      <details><summary>How to export your backlog from Jira</summary>
+      {mode==='File'&&<><details><summary>How to export your backlog from Jira</summary>
         <p>Open issue search or a saved filter. Select the items, narrow the list by project and check the results. In advanced search, replace ABC with your project key.</p>
         <pre>project = ABC ORDER BY Rank ASC{'\n'}project = ABC AND resolution = Unresolved ORDER BY Rank ASC</pre>
         <p>Open More actions and choose Export. Select CSV with current fields or all fields, download it and choose the file above. Jira Cloud, Data Center and individual configurations may use different labels.</p>
         <p>Include Issue key, Issue ID, Summary, Description, Issue type, Priority, Status, Story points, Parent, Epic Link, Sprint, Fix Version, Business value, Acceptance criteria and relevant custom fields. Incomplete exports work too. Exclude unnecessary sensitive data.</p>
       </details>
       <div className="lab-row"><button onClick={()=>saveExample('template.csv')}><Table2/>Download generic template</button>
-        <label>Synthetic samples<select value={sample} onChange={e=>demo(e.target.value)}>{Object.keys(examples).slice(0,-1).map(f=><option key={f}>{f}</option>)}</select></label><button onClick={()=>saveExample(sample)}>Download sample</button></div>
+        <label>Synthetic samples<select value={sample} onChange={e=>demo(e.target.value)}>{Object.keys(examples).slice(0,-1).map(f=><option key={f}>{f}</option>)}</select></label><button onClick={()=>saveExample(sample)}>Download sample</button></div></>}
     </section>}
     {step===1&&book&&<section>
       <h2>{name}</h2><p>{rows.filter(r=>r.some(x=>x.trim())).length} nonempty rows and {headers.length} columns. Likely source — {settings.system}. {book.encoding} {book.delimiter&&'/ '+delimiters[book.delimiter]}</p>
@@ -193,6 +199,12 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
       {best&&best.score>=0.5&&!template&&<p>Suggested template — {best.t.name}. Confirm the source before applying.</p>}
       {best&&best.score>=0.5&&<small>New columns — {headers.filter((_,i)=>!best.t.headers.includes(fingerprint(headers)[i])).join(', ')||'None'}. Removed or renamed — {best.t.headers.filter(k=>!fingerprint(headers).includes(k)).join(', ')||'None'}.</small>}
       {!fields.includes('title')&&<p className="warning">Map one column to Title to continue.</p>}
+      {counts[2]+counts[4]>0&&<div className="unit-note" role="status">
+        {step===1?'Open Review field mapping to continue. ':'Choose a destination for each flagged column, or ignore it. '}
+        {counts[4]>0&&'Resolve columns that use the same destination. '}
+        {step===2&&<button className="guide-link" onClick={()=>{filterBy(counts[4]?statuses[4]:statuses[2]);search('')}}>{counts[4]?'Show conflicts':'Show columns to review'}</button>}
+      </div>}
+      {ready&&step===1&&<p>The required fields are matched. Go straight to preview or review the mappings first.</p>}
       {step===1&&<div className="lab-row">
         <button onClick={()=>jump(2)}>Review field mapping</button>
         {ready&&<button onClick={()=>jump(3)}>Map values and units</button>}
@@ -249,7 +261,8 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
         {!!bad.length&&<button onClick={()=>decide({...choices,...Object.fromEntries(bad.map(r=>[r.n,'skip']))})}>Exclude invalid rows</button>}
         <button onClick={()=>download('validation.csv',[['Row','Title','Action','Errors','Warnings','Information'],...results.map(r=>[String(settings.header+r.n+2),r.item.title,r.status,r.errors.join(' '),r.warnings.join(' '),r.info.join(' ')])])}>Download validation report</button>
       </div>
-      <p>Preserved custom fields — {headers.filter((_,i)=>fields[i]==='custom').join(', ')||'None'}</p>
+      {!!headers.some((_,i)=>fields[i]==='custom')&&<p>Preserved custom fields — {headers.filter((_,i)=>fields[i]==='custom').join(', ')}</p>}
+      {only&&!filtered.length&&<p role="status">No errors or warnings found. Clear the checkbox to see all rows.</p>}
       {bad.length>0&&<p className="warning">Correct or exclude {bad.length} invalid rows before confirming.</p>}
       <div className="sheet"><table><thead><tr><th>Row</th><th>Work item</th><th>Result</th><th>Validation and changes</th><th>Decision</th></tr></thead>
       <tbody>{filtered.slice(page*40,page*40+40).map(r=><tr key={r.n}><td>{r.n+2+settings.header}</td><td>{get(r.item,'key')} {r.item.title||'Missing title'}<small>{r.item.priority} / {r.item.points??'—'} story points / Value {r.item.value??'—'}</small></td>
@@ -278,12 +291,14 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
       <footer><button className="primary">Save correction</button></footer>
     </form></Dialog>}
     {step>0&&step<6&&<div className="lab-row">
-      <button onClick={()=>jump(step-1)}>Back</button>
+      <button onClick={()=>jump(trail.at(-1)??0)}>Back</button>
+      {step===5&&!included.length&&<p role="status">No rows selected for import. Check your strategy and row decisions.</p>}
       {step>1&&step<5&&<button className="primary" disabled={!ready} onClick={()=>jump(step+1)}>Continue to {steps[step+1]}</button>}
       {step===5&&<button className="primary" disabled={!ready||!!bad.length||!included.length} onClick={confirmImport}>Confirm import</button>}
     </div>}
     {step===6&&<section>
       <h2>Import complete</h2>{summary}
+      <p>Open Product Backlog to check the results. Choose PriorityLab to rank items or ScopeShift to plan a release. New items stay outside the release until you select them.</p>
       <div className="lab-row">{(['Product Backlog','PriorityLab','ScopeShift','Import History'] as const).map(k=><button key={k} onClick={()=>go(k)}>Open {k}</button>)}
         <button onClick={()=>go('PriorityLab',-1)}>Review incomplete data</button>
         <button onClick={()=>{if(confirm('Undo this import?')){try{void commit(undoImport(data,data.batches![0])).then(()=>go('Import History')).catch(e=>warn(String(e)))}catch(e){warn(String(e))}}}}>Undo import</button>
@@ -300,6 +315,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
 export function HistoryView({data,commit,go}:Props){
   const [error,warn]=useState('')
   return <div className="lab"><div className="lab-row"><h1>Import History</h1><button className="primary" onClick={()=>go('Smart Import')}>Import Backlog</button></div>
+    <p>Review saved imports. Undo checks for later edits and release selections before removing any changes.</p>
     {error&&<p className="warning">{error}</p>}
     {!data.batches?.length&&<section>No imports yet. Import a file or enter work items manually to see the results here.</section>}
     {data.batches?.map(b=><section key={b.id}>
@@ -324,6 +340,7 @@ export function Templates({data,change,go}:Props){
   const save=(templates:Template[])=>{change({...data,templates});set(undefined)}
   return <div className="lab"><div className="lab-row"><h1>Mapping Templates</h1><button className="primary" onClick={()=>go('Smart Import')}>Import Backlog</button></div>
     <p>Save a template after confirming an import. Reuse its source identifier for future files.</p>
+    {!list.length&&<section><h2>No templates yet</h2><p>After importing a file, enter a template name on the Summary screen and choose Save mapping template. Next time you can reuse your column choices.</p></section>}
     {list.map(t=><section key={t.id}><h2>{t.name}</h2><p>{t.settings.system} {t.settings.instance} / {t.headers.length} columns</p>
       <div className="lab-row"><button onClick={()=>set(t)}>Edit template</button><button onClick={()=>save([...list,{...t,id:uid(),name:t.name+' copy'}])}>Duplicate</button>
         <button onClick={()=>{if(confirm('Delete this template?'))save(list.filter(x=>x!==t))}}>Delete</button></div></section>)}

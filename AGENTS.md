@@ -8,6 +8,7 @@ Help teams validate product decisions before engineering begins.
 - Write all UI copy in English. Explain changes to the owner in Bulgarian.
 - Keep ScopeShift calculations pure and test capacity boundaries and scenario comparisons.
 - Maintain accessible contrast, keyboard navigation and responsive layouts.
+- Keep the product free of AI runtimes and model downloads. Explain calculations in plain English, show users what to do next, and protect unfinished imports and temporary scoring edits.
 - v0.3 includes Overview, Product Backlog, Smart Import, PriorityLab, ScopeShift and SpecProof. No placeholder modules.
 - Preserve existing local data. SpecProof coverage measures applicable scenarios only. Requirements warnings must never change release scope.
 - Run npm test and npm run build before delivery. Keep README and PROGRESS.md current.
