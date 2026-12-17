@@ -13,16 +13,14 @@ import { SpecProof, SpecGuide } from './SpecProof'
 import { needsReview, review, seedExamples } from './requirements'
 import { GuideSection, QuickGuide, type Topic } from './Guide'
 
-const key = 'productsandbox.scopeshift.v1'
-function load() {
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return { data: {...demo, items: initializeItems(demo.items)}, blocked: false }
-    const data = restoreWorkspace(JSON.parse(raw))
-    if (data) return { data: {...data, items: initializeItems(data.items)}, blocked: false }
-  } catch { /* Leave unreadable storage untouched. */ }
-  return { data: demo, blocked: true }
-}
+import { LayoutDashboard, Upload, History, TableProperties, ListTodo } from 'lucide-react'
+import {Overview,SourceDetails} from './Overview'
+import {Importer,Templates,HistoryView} from './Import'
+import {savedWorkspace,persist} from './database'
+import {priorityDemo} from './samples'
+import {type Screen,get} from './schema'
+import type {Workspace} from './model'
+import './lab.css'
 
 function initializeItems(items:Item[]) {
   return seedExamples(items).map(i=>!i.spec?i:{...i,spec:{...i.spec,criteria:i.spec.criteria.map((c,index)=>({...c,id:c.id??i.id+'-'+index}))}})
@@ -36,11 +34,36 @@ function Gauge({ percent }: { percent: number }) {
 
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
 
-export default function App() {
-  const [initial] = useState(load)
-  const [data, setData] = useState(initial.data)
-  const [blocked, setBlocked] = useState(initial.blocked)
-  const [failed, setFailed] = useState(false)
+const destinations=[
+  ['Overview',LayoutDashboard],['Product Backlog',ListTodo],['ScopeShift',Layers],['SpecProof',FileCheck2],
+  ['Smart Import',Upload],['Import History',History],['Mapping Templates',TableProperties],
+] as const
+export default function App(){
+  const [project,set]=useState('main')
+  const [initial,show]=useState<Workspace>()
+  const [error,warn]=useState('')
+  useEffect(()=>{
+    savedWorkspace(project).then(w=>{
+      const base=w??(project==='main'?demo:priorityDemo())
+      show({...base,items:initializeItems(base.items)})
+    }).catch(()=>warn('Cannot open this project. Check browser storage and reload. Your existing records have not been overwritten.'))
+  },[project])
+  if(!initial)return <main><p>{error||'Opening local workspace…'}</p></main>
+  return <Project project={project} initial={initial} switchProject={()=>{show(undefined);set(project==='main'?'demo':'main')}}/>
+}
+function Project({initial,project,switchProject}:{initial:Workspace;project:string;switchProject:()=>void}){
+  const [data,store]=useState(initial)
+  const [failed,setFailed]=useState(false)
+  const [page,setPage]=useState<Screen>('Overview')
+  const [version,bump]=useState(0)
+  async function commit(w:Workspace){
+    await persist(project,w)
+    store(w);setFailed(false)
+  }
+  function setData(w:Workspace){
+    store(w)
+    void persist(project,w).then(()=>setFailed(false)).catch(()=>setFailed(true))
+  }
   const [modal, show] = useState<Modal>()
   const [topic, setTopic] = useState<Topic>()
   const [editing, edit] = useState<Item>()
@@ -50,17 +73,16 @@ export default function App() {
   const [collapsed, setCollapsed] = useState(false)
   const { scenarios, items, active } = data
   const scenario = scenarios[active]
-  const [proof, setProof] = useState(false)
+  const proof=page==='SpecProof'
   const [featureId, setFeatureId] = useState<number>()
   const [lastIncluded, setLastIncluded] = useState<number>()
   const feature = items.find(i => i.id === featureId) ?? items[0]
   const gaps = needsReview(items, scenario.scope)
-  function navigate(toProof: boolean, id?: number) {
-    if (id !== undefined) setFeatureId(id)
-    setProof(toProof)
-    setMenu(false)
-    window.scrollTo(0,0)
+  function go(screen:Screen,id?:number){
+    setFeatureId(id);setPage(screen);setMenu(false);bump(x=>x+1);clearFilters();window.scrollTo(0,0)
   }
+  const props={data,commit,change:setData,go,edit:openItem}
+  function navigate(toProof:boolean,id?:number){go(toProof?'SpecProof':'ScopeShift',id)}
   const stats = summarize(items, scenario)
   const totalValue = backlogValue(items)
   const prefix = data.prefix ?? 'PS'
@@ -69,14 +91,7 @@ export default function App() {
   const { unit, missing } = stats
   const unitName = units[unit].toLowerCase()
   const estimateTopic = unit === 'points' ? 'points' : 'time'
-  const saved = !blocked && !failed
-  useEffect(() => {
-    if (blocked) return
-    try {
-      localStorage.setItem(key, JSON.stringify(data))
-      setFailed(false)
-    } catch { setFailed(true) }
-  }, [data, blocked])
+  const saved = !failed
 
   function update(patch: Partial<Scenario>) {
     setData({ ...data, scenarios: scenarios.map((s, i) => i === active ? { ...s, ...patch } : s) })
@@ -114,15 +129,15 @@ export default function App() {
       const identifier = String(form.get('identifier')).toUpperCase()
       const customKey = identifier && identifier !== automaticKey ? identifier : undefined
       if (items.some(i => i.id !== draftId && itemKey(i, prefix) === (customKey ?? automaticKey))) return keyError()
-      const amount = Number(form.get('estimate'))
-      const item: Item = { ...editing, id: draftId, customKey, title: name,
-        ...(unit === 'points' ? { points: amount } : { hours: timeInHours(amount, unit) }),
-        value: Number(form.get('value')),
+      const amount = form.get('estimate')?Number(form.get('estimate')):undefined
+      const item: Item = { ...editing, info:{...editing?.info,description:String(form.get("description")),notes:String(form.get("notes"))}, id: draftId, customKey, title: name,
+        ...(unit === 'points' ? { points: amount } : { hours: amount===undefined?undefined:timeInHours(amount, unit) }),
+        value: form.get('value')?Number(form.get('value')):undefined,
         priority: form.get('priority') as Item['priority'] }
       if (editing) setData({ ...data, items: items.map(i => i.id === item.id ? item : i) })
       else {
         const scope = form.has('include') ? [...scenario.scope, item.id] : scenario.scope
-        setData({ ...data, items: [item, ...items], nextId: data.nextId + 1,
+        setData({ ...data, items: [item, ...items], nextId: draftId + 1,
           scenarios: scenarios.map((s,i) => i === active ? { ...s, scope } : s) })
       }
       clearFilters()
@@ -144,7 +159,7 @@ export default function App() {
   }
   const visible = items.filter(i => {
     const included = scenario.scope.includes(i.id)
-    return (itemKey(i, prefix) + ' ' + i.title).toLowerCase().includes(search.trim().toLowerCase()) &&
+    return (itemKey(i, prefix) + ' ' + i.title+' '+get(i,'key')).toLowerCase().includes(search.trim().toLowerCase()) &&
       (filter === 'All items' || filter === i.priority || (filter === 'In scope' && included) ||
         (filter === 'Out of scope' && !included))
   })
@@ -158,28 +173,35 @@ export default function App() {
       <div className="brand"><span><Box size={23} strokeWidth={2.2}/></span>ProductSandbox</div>
       <nav>
         <div className="eyebrow">Workspace</div>
-        <button className={'navlink' + (!proof ? ' current' : '')} aria-current={!proof ? 'page' : undefined} onClick={() => navigate(false)}><Layers/> ScopeShift</button>
-        <button className={'navlink' + (proof ? ' current' : '')} aria-current={proof ? 'page' : undefined} onClick={() => navigate(true)}><FileCheck2/> SpecProof</button>
+        {destinations.map(([screen,Icon])=><div key={screen}>
+          {screen==='Smart Import'&&<div className="eyebrow mt-6">Data management</div>}
+          <button className={'navlink '+(page===screen?'current':'')} aria-current={page===screen?'page':undefined} onClick={()=>go(screen)}><Icon/>{screen}</button>
+        </div>)}
       </nav>
       <div className="mt-auto p-4">
         <button className="navlink" onClick={() => guide()}><CircleHelp/>Quick guide</button>
         <button className="navlink" onClick={() => {setMenu(false); show('reset')}}><RotateCcw/>Reset demo data</button>
       </div>
-      <div className="profile flex items-center gap-3"><span>PO</span><div><strong>Product Owner</strong><small>Local workspace</small></div></div>
+      <div className="profile flex items-center gap-3"><span>PO</span><div><strong>Product Owner</strong><small>{project==='demo'?'Demo project':'Local workspace'}</small></div></div>
     </aside>
     <div className="workspace">
       <header>
         <button className="icon desktop" aria-label="Toggle sidebar" onClick={() => setCollapsed(!collapsed)}><PanelLeft/></button>
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
-        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{proof ? 'SpecProof' : 'ScopeShift'}</strong>
+        <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{page}</strong>
         <div className="ml-auto flex items-center gap-2 text-xs">
           {saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
-        {proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
+        {project==='demo'&&<div className="unit-note mb-4">Synthetic demo project <button className="guide-link ml-3" onClick={switchProject}>Return to my workspace</button></div>}
+        {page==='Overview'?<Overview {...props} project={project} switchProject={switchProject}/>:
+          page==='Smart Import'?<Importer {...props} key={version} start={featureId}/>:
+          page==='Import History'?<HistoryView {...props}/>:page==='Mapping Templates'?<Templates {...props}/>:
+          proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
           save={spec => setData({...data, items: items.map(i => i.id === feature.id ? {...i, spec} : i)})}/> : <>
+        {page==='ScopeShift'?<>
         <div className="heading flex justify-between items-center flex-wrap gap-4">
           <div><h1>ScopeShift</h1><p>Plan release scope and see how it fits your team’s capacity.</p></div>
           <div className="flex gap-2.5 flex-wrap">
@@ -218,7 +240,7 @@ export default function App() {
             </div>
             <div><span className="metricLabel"><ListChecks/>In scope</span><div><b>{stats.count}</b> / {items.length} items</div></div>
             <div><span className="metricLabel"><Gem/>Business value</span>
-              <div><b>{valueShare(stats.value, totalValue)}</b> {totalValue ? 'of backlog' : 'No items'}</div>
+              <div><b>{valueShare(stats.value, totalValue)}</b> {totalValue ? 'of scored value' : 'No scored items'}</div>
               <button className="guide-link" onClick={() => guide('coverage')}>See value breakdown</button>
             </div>
           </div>
@@ -238,6 +260,7 @@ export default function App() {
           </div>
         </section>
 
+        </>:<div className="heading"><h1>Product Backlog</h1><p>Manage shared work items. Scope checkboxes change {scenario.name}.</p></div>}
         <section className="backlog">
           <div className="toolbar flex items-center gap-2.5 flex-wrap">
             <h2>Product backlog</h2><span className="count">{items.length}</span>
@@ -248,7 +271,7 @@ export default function App() {
                 {['All items','In scope','Out of scope',...priorities].map(v => <option key={v}>{v}</option>)}
               </select>
             </div>
-            <button className="compact primary" onClick={() => openItem()}><Plus/>Add item</button>
+            <button className="compact" onClick={()=>go("Smart Import")}><Upload/>Import Backlog</button><button className="compact primary" onClick={() => openItem()}><Plus/>Add item</button>
           </div>
           <div className="overflow-x-auto">
             <table><thead><tr><th>Scope</th><th>Backlog item</th><th>Priority</th><th>{units[unit]}</th><th>Business value</th><th>Readiness</th><th aria-label="Edit"/></tr></thead>
@@ -265,7 +288,7 @@ export default function App() {
                   <td>{amount === undefined
                     ? <button className="guide-link" aria-label={'Estimate ' + i.title} onClick={open}>Estimate</button>
                     : <><span className="points">{amount}</span><span className="point-unit"> {effortLabel(unit, amount)}</span></>}</td>
-                  <td><div className="value">{i.value}<span><i style={{width: i.value + '%'}}/></span></div></td>
+                  <td><div className="value">{i.value??'—'}<span><i style={{width: (i.value??0) + '%'}}/></span></div></td>
                   <td className="proof-cell"><button className={'readiness' + (readiness.complete ? ' done' : '')}
                     title={readiness.complete ? 'Open SpecProof' : 'Requirements review needed'}
                     aria-label={'Review requirements for ' + i.title + ', ' + label + (readiness.complete ? '' : ', incomplete')}
@@ -304,19 +327,22 @@ export default function App() {
     </Dialog>}
     {modal === 'item' && <Dialog title={editing ? 'Edit ' + itemKey(editing, prefix) : 'Add backlog item'} close={close}>
       <form onSubmit={submit}>
-        <label>Item title<input required pattern=".*\S.*" name="name" maxLength={120} defaultValue={editing?.title}/></label>
+        <label>Item title<input required pattern=".*\S.*" name="name" maxLength={500} defaultValue={editing?.title}/></label>
+        <label>Description<textarea name="description" rows={2} defaultValue={editing?.info?.description}/></label>
+        <label>Notes<textarea name="notes" rows={2} defaultValue={editing?.info?.notes}/></label>
+        {editing&&<SourceDetails item={editing} items={items}/>}
         <div>
           <div className="grid grid-cols-2 gap-3">
             <label>Item ID<input name="identifier" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}" maxLength={24}
               placeholder={automaticKey} defaultValue={editing?.customKey} onInput={e => e.currentTarget.setCustomValidity('')}/></label>
-            <label>Priority<select name="priority" defaultValue={editing?.priority ?? 'Medium'}>{priorities.map(p => <option key={p}>{p}</option>)}</select></label>
+            <label>Priority<select name="priority" defaultValue={editing?.priority ?? 'Unassigned'}>{priorities.map(p => <option key={p}>{p}</option>)}</select></label>
           </div>
           <small className="mt-2">Leave blank for {automaticKey} or enter a unique ID like CRM-42. Use letters, digits, hyphens or underscores.</small>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label>{units[unit]}<input required type="number" name="estimate" {...inputLimits(unit)}
-            defaultValue={editing ? estimate(editing, unit) : unit === 'points' ? 3 : undefined}/></label>
-          <label>Business value (1–100)<input required type="number" name="value" min="1" max="100" defaultValue={editing?.value ?? 50}/></label>
+          <label>{units[unit]}<input type="number" name="estimate" {...inputLimits(unit)} min="0" step={unit==="points"?0.01:inputLimits(unit).step}
+            defaultValue={editing ? estimate(editing, unit) : undefined}/></label>
+          <label>Business value (1–100)<input type="number" name="value" min="1" max="100" defaultValue={editing?.value}/></label>
         </div>
         <div>
           <GuideSection topic={estimateTopic}/>
@@ -336,8 +362,8 @@ export default function App() {
       {actions('Delete scenario', () => {setData({ ...data, active: 0, scenarios: scenarios.filter((_,i) => i !== active) }); close()}, true)}
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
-      <p>This will replace ScopeShift backlog items, requirements and release scenarios with the original demo. This action cannot be undone.</p>
-      {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
+      <p>This will replace this project’s backlog, requirements, import history and release scenarios with the original demo. This action cannot be undone.</p>
+      {actions('Reset demo data', () => {setData({...data,...demo, prefix:undefined, batches:[], items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
       <p className="mb-3">Differences are relative to {scenario.name}. Effort differences appear only for fully estimated plans using the same unit.</p>

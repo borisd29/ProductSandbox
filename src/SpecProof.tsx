@@ -57,7 +57,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
           </div>
         </div>
         <div className="feature-data">
-          <div><small>Business value</small><strong>{item.value}/100</strong></div>
+          <div><small>Business value</small><strong>{item.value===undefined?'Not scored':item.value+'/100'}</strong></div>
           <div><small>Story points</small><strong>{item.points ?? 'Unestimated'}</strong></div>
           <div><small>Priority</small><span className={'priority ' + item.priority}><i/>{item.priority}</span></div>
         </div>

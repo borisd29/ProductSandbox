@@ -1,6 +1,7 @@
 import type { Requirements } from './requirements.ts'
+import type { Batch, Template, Preferences, Origin, Values } from './schema.ts'
 
-export const priorities = ['High', 'Medium', 'Low'] as const
+export const priorities = ['Critical','High', 'Medium', 'Low','Very Low','Unassigned'] as const
 export const units = { points: 'Story points', days: 'Man-days', hours: 'Man-hours' } as const
 export type Unit = keyof typeof units
 export const hoursPerDay = 8
@@ -13,7 +14,10 @@ export type Item = {
   priority: typeof priorities[number]
   points?: number
   hours?: number
-  value: number
+  value?: number
+  info?: Values
+  origin?: Origin
+  reviewLater?: string[]
 }
 export type Scenario = {
   name: string
@@ -22,7 +26,8 @@ export type Scenario = {
   pointCapacity: number
   hourCapacity: number
 }
-export type Workspace = { items: Item[]; scenarios: Scenario[]; active: number; nextId: number; prefix?: string }
+export type Workspace = { items: Item[]; scenarios: Scenario[]; active: number; nextId: number; prefix?: string
+  batches?:Batch[]; templates?:Template[]; preferences?:Preferences }
 
 // Scope membership uses stable internal IDs, independent of editable display keys.
 export function itemKey(item: Pick<Item, 'id' | 'customKey'>, prefix = 'PS') {
@@ -45,7 +50,7 @@ export function valueShare(selected: number, total: number) {
 }
 
 export function backlogValue(items: Item[]) {
-  return items.reduce((sum, item) => sum + item.value, 0)
+  return items.reduce((sum, item) => sum + (item.value??0), 0)
 }
 
 // Time estimates share a single source in hours. Add integer hundredths of an
@@ -200,9 +205,11 @@ export function validWorkspace(data: Workspace) {
     Number.isInteger(data.active) && !!data.scenarios[data.active] && positive(data.nextId) &&
     data.items.every(i => positive(i.id) && typeof i.title === 'string' && priorities.includes(i.priority)
       && (i.customKey === undefined || /^[A-Z0-9][A-Z0-9_-]{0,23}$/.test(i.customKey))
-      && (i.points !== undefined || i.hours !== undefined)
-      && (i.points === undefined || (positive(i.points) && i.points <= 999))
-      && (i.hours === undefined || validHours(i.hours, 9999)) && positive(i.value) && i.value <= 100) &&
+      && (i.points !== undefined || i.hours !== undefined || !!i.info)
+      && (i.points === undefined || (Number.isFinite(i.points) && i.points>=0 && i.points <= 999))
+      && (i.hours === undefined || i.hours===0 || validHours(i.hours, 9999))
+      && (i.value===undefined || (positive(i.value) && i.value <= 100))) &&
+    new Set(data.items.map(i=>i.id)).size===data.items.length && data.items.every(i=>i.id<data.nextId) &&
     uniqueKeys(data.items, data.prefix ?? 'PS') &&
     data.scenarios.every(s => typeof s.name === 'string' && Object.hasOwn(units, s.unit)
       && positive(s.pointCapacity) && s.pointCapacity <= 9999 && validHours(s.hourCapacity, 99999)

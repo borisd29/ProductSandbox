@@ -83,7 +83,7 @@ function Coverage({ items, scenario, prefix }: Plan) {
   if (!items.length) return <p>Add a backlog item to see how much of the total value your plan includes.</p>
   const stats = summarize(items, scenario)
   const total = backlogValue(items)
-  const remaining = items.filter(i => !scenario.scope.includes(i.id)).sort((a,b) => b.value - a.value)
+  const remaining = items.filter(i => !scenario.scope.includes(i.id)).sort((a,b) => (b.value??-1) - (a.value??-1))
   const fits = remaining.find(item => (estimate(item, scenario.unit) ?? Infinity) <= stats.remaining)
   return <>
     <div className="guide-example">
@@ -96,12 +96,12 @@ function Coverage({ items, scenario, prefix }: Plan) {
       {remaining.slice(0, 3).map(item => {
         const cost = estimate(item, scenario.unit)
         return <div key={item.id}>{itemKey(item, prefix)} {item.title}
-          <small>Score {item.value}/100, {cost === undefined ? 'estimate needed' : formatEffort(cost, scenario.unit)}</small>
+          <small>Score {item.value??"missing"}/100, {cost === undefined ? 'estimate needed' : formatEffort(cost, scenario.unit)}</small>
         </div>
       })}
       {!stats.missing.length && fits && <div className="guide-example">
         <strong>One option within capacity</strong>
-        <p>Adding {itemKey(fits, prefix)} ({fits.title}) would use {formatEffort(estimate(fits, scenario.unit)!, scenario.unit)} and raise the share to {valueShare(stats.value + fits.value, total)}.</p>
+        <p>Adding {itemKey(fits, prefix)} ({fits.title}) would use {formatEffort(estimate(fits, scenario.unit)!, scenario.unit)} and raise the share to {valueShare(stats.value + (fits.value??0), total)}.</p>
       </div>}
     </> : <p>All backlog items are in scope.</p>}
   </>
@@ -128,7 +128,7 @@ function Calculations({ items, scenario, prefix }: Plan) {
         <dd>{capacity} − {effort} = {formatEffort(stats.remaining, unit)}<br/><strong>{capacityStatus(stats)}</strong></dd>
       </>}
       <dt>Business value = sum of scores for selected items</dt>
-      <dd>{sum(selected.map(item => item.value))}<strong>{stats.value} {stats.value === 1 ? 'point' : 'points'}</strong></dd>
+      <dd>{sum(selected.flatMap(item => item.value===undefined?[]:[item.value]))}<strong>{stats.value} {stats.value === 1 ? 'point' : 'points'}</strong></dd>
       {items.length > 0 && <><dt>Share of backlog value = selected score ÷ total score × 100</dt>
         <dd>{stats.value} ÷ {backlogValue(items)} × 100 → <strong>{valueShare(stats.value, backlogValue(items))}</strong></dd></>}
     </dl>
