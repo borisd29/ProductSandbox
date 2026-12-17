@@ -133,4 +133,3 @@ export const builtins:Scenario[]=[
   testCase('C04','Confirm restored service after an outage',[...submit,'Role: Human support operator','Resolve','Role: Employee',...submit],'Completed',
     {agent:'support',initial:{issue:'Outage',description:'Service unavailable',resolution:'Unresolved'},escalation:true,category:'recovery',required:['resolveCase','Close case']}),
 ]
-

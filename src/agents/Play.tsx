@@ -145,4 +145,3 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
 }
 export const roleOptions=roles.map(r=><option key={r}>{r}</option>)
 export type RoleChoice=Role
-

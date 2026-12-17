@@ -23,4 +23,3 @@ export function download(name:string,data:unknown) {
   link.click()
   setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
-

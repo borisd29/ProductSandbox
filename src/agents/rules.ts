@@ -75,4 +75,3 @@ export function inspect(agent:string, fields:Fields, faults:Condition[], rules:R
   const error=checks.find(c=>!c.ok)?.result
   return {checks, pending, total, budget, dept, product, approval, assigned, policy, tasks, error, routeHuman}
 }
-

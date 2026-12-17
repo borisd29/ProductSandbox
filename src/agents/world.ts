@@ -84,4 +84,3 @@ export function matchOption(options:string[], input:string) {
   const lower = input.toLowerCase()
   return options.find(o=>new RegExp('(^|[^a-z])'+o.toLowerCase()+'s?([^a-z]|$)').test(lower))
 }
-

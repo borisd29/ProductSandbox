@@ -87,4 +87,3 @@ export function parse(input:string, ctx:Context):Interpretation {
   return {intent:'clarify',fields:{}}
 }
 export const simulation:AgentProvider={async interpret(text,ctx){return parse(text,ctx)}}
-

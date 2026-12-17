@@ -208,4 +208,3 @@ export function step(prev:Session,event:Event):Session {
   }
   return say(s.id+' completed for '+requester+'. '+s.done.join(' → ')+'.','Completed')
 }
-
