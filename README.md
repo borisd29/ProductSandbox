@@ -4,6 +4,8 @@ ProductSandbox helps Product Owners, product managers and delivery teams test a 
 
 **Status** — v1.0 release candidate. See the [release checklist](RELEASE_CHECKLIST.md) for executed checks, limitations and remaining manual tests.
 
+![ProductSandbox overview with a fictional release plan and backlog](docs/overview.png)
+
 ## Why this project exists
 
 A ranked spreadsheet can hide an unestimated dependency. A release can fit the team budget while its acceptance criteria remain incomplete. ProductSandbox brings those decisions into a single workspace so a team can identify assumptions, compare alternatives and explain a proposed scope.
@@ -49,6 +51,8 @@ node tests/release.browser.mjs
 ```
 
 ## Try a decision with fictional data
+
+Download the fictional [employee portal CSV](examples/portal.csv) and [updated CSV](examples/portal-updated.csv) from the repository or use Smart Import to generate the same records locally. The in-app downloads also include an Excel workbook.
 
 1. Open **My workspace** at the top right. **Open demo workspace** takes you to a separate employee portal backlog. Its original **Spring** release uses 19 of 16 story points. LAB-2 depends on LAB-8 outside the release. Use **New scenario** to explore a different plan.
 2. Return through **Demo workspace → Return to my workspace**. For a clean walkthrough, use a fresh browser profile, then choose **My workspace → Delete demo data**. Review the affected examples and confirm.
@@ -127,6 +131,18 @@ The application has no login, sync server, analytics or remote model. Browser st
 - Convert legacy XLS first. Encrypted workbooks, macro execution, recalculation, external links and formatting recovery are outside scope. Only stored cell values are read. Check date conversions and cached formula values.
 - Backlog and scoring tables display 50 items per page. SpecProof shows up to 100 search matches. Storage capacity varies by device. Large histories can make backups and saves slower.
 - See [engineering notes](PROGRESS.md) and [earlier milestones](PROJECT_PROGRESS.md) for design decisions and compatibility details.
+
+## GitHub Pages
+
+In the repository, select **Settings → Pages → Build and deployment → Source → GitHub Actions**. Run **Deploy ProductSandbox** from the Actions tab on `main` after enabling Pages. Subsequent pushes to the default branch `main` run the workflow automatically. Only the build output is deployed. Tests and type checking must pass first.
+
+The workflow derives the project path from the repository name. Local development keeps Vite's relative base. Screens use in-memory navigation. Refresh returns to Overview with the saved workspace. To check the project path locally on Windows, run the following commands with Edge and Playwright Core available.
+
+```powershell
+npm.cmd run build -- --base=/productsandbox/
+$env:PAGES_BASE = '/productsandbox/'
+node tests/release.browser.mjs
+```
 
 ## Project ownership
 

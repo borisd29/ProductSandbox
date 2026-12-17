@@ -1,0 +1,6 @@
+﻿Issue key,Issue id,Project key,Summary,Issue Type,Priority,Status,Story Points,Business Value,Is blocked by,Reach,Impact,Confidence,Acceptance Criteria
+ESS-21,9021,ESS,Request access to design software,Story,High,Open,5,80,ESS-22,640,2,80%,Given a signed-in employee When a request is submitted Then a tracking number is shown
+ESS-22,9022,ESS,Assign a department approver,Task,Highest,In progress,3,95,,900,3,90%,
+ESS-23,9023,ESS,Notify employees of approval decisions,Story,Medium,Open,3,60,ESS-22,510,1,70%,
+ESS-24,9024,ESS,Prevent duplicate software requests,Bug,High,Open,2,70,ESS-21,220,2,75%,
+ESS-25,9025,ESS,Report license usage by department,Story,Low,Open,8,45,,,1,50%,

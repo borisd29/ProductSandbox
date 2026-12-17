@@ -25,6 +25,8 @@ exports/
 test-results/
 playwright-report/
 *.csv
+!examples/portal.csv
+!examples/portal-updated.csv
 *.tsv
 *.xlsx
 *.xls

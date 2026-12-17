@@ -6,7 +6,7 @@ import {csv} from '../src/files.ts'
 
 const {chromium}=createRequire(import.meta.url)('playwright-core')
 const browser=await chromium.launch({channel:'msedge',headless:true})
-const server=await preview({preview:{host:'127.0.0.1',port:4919}})
+const server=await preview({base:process.env.PAGES_BASE || './',preview:{host:'127.0.0.1',port:4919}})
 const url=server.resolvedUrls.local[0]
 const failures=[]
 try {
@@ -23,6 +23,16 @@ try {
   const click=name=>p.getByRole('button',{name,exact:true}).last().click()
   const check=text=>p.getByText(text,{exact:false}).filter({visible:true}).first().waitFor()
   await p.goto(url)
+  const icon=await p.locator('link[rel="icon"]').getAttribute('href')
+  assert.equal(new URL(icon,url).href,new URL('favicon.svg',url).href)
+  assert.equal(await p.evaluate(async()=>{
+    const image=new Image()
+    image.src=document.querySelector('link[rel="icon"]').href
+    await image.decode()
+    return image.naturalWidth>0
+  }),true)
+  await click('Quick Guide')
+  await p.getByRole('dialog',{name:'Quick Guide'}).getByRole('button',{name:'Overview'}).click()
   const files={}
   const down=async name=>{
     const [dl]=await Promise.all([p.waitForEvent('download'),click(name)])

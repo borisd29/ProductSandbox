@@ -65,7 +65,8 @@ PASS means the stated check was executed successfully or the specified artifact 
 | Physical devices, other browser engines and assistive technologies | NOT RUN | Check Windows scaling on hardware, touch, high contrast and a screen reader. No accessibility certification is claimed. |
 | Large synthetic file | PASS | One local Edge run with a 212,817-byte CSV, 5,000 generated rows and one 50,000-character description reached the analysis summary in 646 ms and confirmed persistence in 971 ms from file selection. Checked 50 rendered rows, search, an edit to the last record and reload. Timings include automation and are specific to this run. |
 | Maximum-size or complex third-party workbooks | NOT RUN | Test additional synthetic desktop spreadsheets and approved anonymized exports in private profiles. No real employer or customer data was used. |
-| Public deployment | NOT RUN | Explicitly out of scope. No public URL is claimed. |
+| Pages preparation | PASS | Rechecked 82 tests and the production build at `/productsandbox/`. The Edge journey passed, including downloads, CSV and XLSX, persistence, refresh, undo and favicon decoding. A separate static server served all eight files. |
+| Public deployment | NOT RUN | No authenticated repository creation tool or configured remote was available. Confirm the GitHub Actions run and live site before adding a demo URL. |
 
 ## Owner handoff
 

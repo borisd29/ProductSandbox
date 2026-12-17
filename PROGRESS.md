@@ -2,6 +2,8 @@
 
 ## Current state
 
+GitHub Pages preparation follows the local QA checkpoint `4468ffc`. The workflow uses the repository name at build time and deploys from main. The public repository, Pages source, first workflow result and live URL still require verification. After deployment, repeat the synthetic journey in a clean browser, add the verified demo link to the README and check the resulting deployment before tagging.
+
 The v1.0 release candidate keeps the eight product screens and Quick Guide. The working version before final review is preserved in local checkpoint `0c465c6`. The initial review passed 73 tests and the production build. See [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md) for the final results and outstanding checks. No publication or deployment was performed. Earlier changes are summarized in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
 On resumption, read AGENTS.md, check the working tree and preserve changes. Use an isolated browser profile for tests. The project owner controls licensing and publication.
