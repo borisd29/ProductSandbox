@@ -6,6 +6,7 @@ export const units = { points: 'Story points', days: 'Man-days', hours: 'Man-hou
 export type Unit = keyof typeof units
 export const hoursPerDay = 8
 export type Item = {
+  sampleId?: number
   proposal?: string
   spec?: Requirements
   id: number
@@ -20,6 +21,7 @@ export type Item = {
   reviewLater?: string[]
 }
 export type Scenario = {
+  sample?: 'demo' | 'empty'
   name: string
   scope: number[]
   unit: Unit
@@ -27,7 +29,7 @@ export type Scenario = {
   hourCapacity: number
 }
 export type Workspace = { items: Item[]; scenarios: Scenario[]; active: number; nextId: number; prefix?: string
-  batches?:Batch[]; templates?:Template[]; preferences?:Preferences }
+  batches?:Batch[]; templates?:Template[]; preferences?:Preferences; samplesTagged?:boolean }
 
 // Scope membership uses stable internal IDs, independent of editable display keys.
 export function itemKey(item: Pick<Item, 'id' | 'customKey'>, prefix = 'PS') {

@@ -51,3 +51,22 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;padding:12px
 .lab .sheet button.guide-link {text-align:left;justify-content:start;white-space:normal}
 .lab .sheet td:nth-child(2) {min-width:190px}
 .lab section .ml-auto {max-width:100%}
+.lab.release-preview select {width:100%;max-width:100%}
+.release-preview small {margin-top:5px}
+.release-preview footer {margin-top:0}
+.release-notice {background:#fff6df;color:#754300;border-radius:10px;padding:12px 14px}
+.release-list {max-height:160px;overflow:auto;margin:5px 0}
+.release-list li {display:flex;align-items:baseline;justify-content:space-between;gap:6px 12px;padding:7px 0;flex-wrap:wrap}
+.release-list li+li {border-top:1px solid var(--line)}
+.release-list li span:last-child {font-variant-numeric:tabular-nums;white-space:nowrap}
+.release-list li strong {margin-right:5px}
+.lab dialog button.icon {padding:0}
+.release-preview .comparison-stats {grid-template-columns:1fr auto}
+.release-preview label:has(input) {display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:start;cursor:pointer}
+.release-preview label small {grid-column:2}
+@media(max-width:480px){
+  dialog.wide:has(.release-preview) {padding:16px}
+  .lab.release-preview {gap:12px}
+  .release-preview .comparison-stats {grid-template-columns:1fr minmax(0,1fr)}
+  .release-preview footer {position:sticky;bottom:-16px;background:white;padding:10px 0 16px;border-top:1px solid var(--line)}
+}

@@ -1,6 +1,7 @@
 import {useState} from 'react'
 import {Upload,Plus,Download} from 'lucide-react'
 import {fromBackup} from './database'
+import {prepareWorkspace} from './demoData'
 import {download} from './files'
 import {review} from './requirements'
 import {summarize,capacityStatus} from './model'
@@ -22,7 +23,7 @@ export function Overview({data,commit,go,edit,project,switchProject}:Props&{proj
       <div className="lab-row"><button onClick={()=>go('Smart Import',1)}>Enter work items manually</button><button onClick={()=>go('Smart Import',2)}>Paste table</button></div>
     </section>
     <section><h2>{project==='main'?'My workspace':'Synthetic demo project'}</h2>
-      <p>Explore a separate project with 30 synthetic items. Switching projects preserves your current backlog. Files and changes stay in this browser profile.</p>
+      <p>Switching projects preserves your current backlog. Each project has its own demo data. Files and changes stay in this browser profile.</p>
       <div className="lab-row"><button onClick={switchProject}>{project==='main'?'Open demo project':'Return to my workspace'}</button>
         <button onClick={()=>download('productsandbox.json',{version:1,workspace:data})}><Download/>Back up project</button>
         <label className="file-pick">Restore backup<input type="file" accept=".json" onChange={async e=>{
@@ -32,7 +33,7 @@ export function Overview({data,commit,go,edit,project,switchProject}:Props&{proj
             if(file.size>50000000)throw Error('Backup exceeds 50 MB.')
             const next=fromBackup(await file.text())
             if(!confirm('Replace this project with '+next.items.length+' items from the backup?'))return
-            await commit(next);set('Backup restored.')
+            await commit(prepareWorkspace(project,next));set('Backup restored.')
           }catch(err){set(String(err))}
         }}/></label>
       </div>{message&&<p role="status">{message}</p>}

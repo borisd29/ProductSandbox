@@ -1,14 +1,14 @@
-import { useState } from 'react'
-import { ArrowLeft, CheckCheck, ChevronDown, ClipboardList, Lightbulb, ListChecks, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, CheckCheck, Search, ClipboardList, Lightbulb, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { itemKey, type Item } from './model'
 import { blankRequirements, categories, categoryIds, filled, review, steps, storyFields,
-  type Assessment, type Category, type Criterion, type Requirements } from './requirements'
+  searchFeatures, type Assessment, type Category, type Criterion, type Requirements } from './requirements'
 import { Dialog } from './Dialog'
 import './spec.css'
 export function SpecGuide() {
   return <div className="grid gap-3">
-    <p>Choose a feature from the shared backlog. Describe who needs it, what they want and why. Add examples and verify each one after checking the expected behavior.</p>
-    <p>Mark a scenario Covered when the requirements explain that behavior. Use Missing for a known gap. Choose Not applicable only when the scenario falls outside the feature and record why.</p>
+    <p>Search the backlog by title, item ID or imported key. Click a result or use the arrow keys and Enter to select it. Describe who needs the feature, what they want and why. Add examples and verify each one after checking the expected behavior.</p>
+    <p>Mark a scenario Covered when the requirements explain that behavior. Use Missing for a known gap. Choose Not applicable when a scenario falls outside the feature. You can add a reason later.</p>
     <p>The score measures checklist coverage only. ScopeShift also warns about incomplete stories, missing or unverified criteria and unscored features. Warnings never block selection.</p>
   </div>
 }
@@ -20,6 +20,66 @@ type Props = {
   select: (id: number) => void
   save: (spec: Requirements) => void
   back: () => void
+}
+
+function FeaturePicker({items, prefix, item, select}: Pick<Props, 'items'|'prefix'|'select'> & {item: Item}) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState(0)
+  const list = useRef<HTMLUListElement>(null)
+  const matches = open ? searchFeatures(items, prefix, query) : []
+  const highlighted = matches[index]
+  useEffect(() => {
+    if (!list.current) return
+    if (!index) list.current.scrollTop = 0
+    else list.current.children[index]?.scrollIntoView({block:'nearest'})
+  }, [index, query])
+  function close() {
+    setOpen(false)
+    setQuery('')
+    setIndex(0)
+  }
+  function choose(feature: Item) {
+    select(feature.id)
+    close()
+  }
+  return <div className="feature-picker">
+    <label htmlFor="proof-feature">Backlog feature</label>
+    <strong>{itemKey(item,prefix)} — {item.title}</strong>
+    <div className="feature-search">
+      <Search size={16} aria-hidden="true"/>
+      <input id="proof-feature" autoComplete="off" placeholder="Search by title or ID" role="combobox"
+        aria-expanded={open} aria-controls={open ? 'feature-options' : undefined} aria-autocomplete="list"
+        aria-activedescendant={highlighted ? 'feature-option-'+highlighted.id : undefined}
+        value={query} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={close}
+        onChange={e => {setQuery(e.target.value); setIndex(0); setOpen(true)}}
+        onKeyDown={e => {
+          if (e.nativeEvent.isComposing) return
+          if (e.key === 'Escape') close()
+          if (e.key === 'Enter' && highlighted) choose(highlighted)
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            setOpen(true)
+            if (open && matches.length) setIndex((index + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length)
+          }
+        }}/>
+      {open && <div className="feature-results">
+        <ul id="feature-options" ref={list} role="listbox" aria-label="Matching features">
+          {matches.map((feature, i) => {
+            const key = itemKey(feature,prefix)
+            const imported = feature.info?.key
+            return <li key={feature.id} id={'feature-option-'+feature.id} role="option"
+              aria-selected={feature.id === item.id} className={index === i ? 'highlighted' : ''}
+              onMouseDown={e => e.preventDefault()} onClick={() => choose(feature)}>
+              <span><small>{key}{imported && imported !== key && ' / '+imported}</small>{feature.title}</span>
+              {feature.id === item.id && <Check size={16} aria-hidden="true"/>}
+            </li>
+          })}
+        </ul>
+        {!matches.length && <p role="status">No matching features. Try another title or ID.</p>}
+      </div>}
+    </div>
+  </div>
 }
 
 export function SpecProof({items, prefix, item, select, save, back}: Props) {
@@ -48,14 +108,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
     </div>
     {!item ? <section className="proof-card"><h2>No backlog items yet</h2><p>Add a feature in ScopeShift to start reviewing its requirements.</p></section> : <>
       <section className="proof-card feature-summary">
-        <div className="feature-picker"><label htmlFor="proof-feature">Backlog feature</label>
-          <div className="selector">
-          <span>{itemKey(item,prefix)} — {item.title}</span><ChevronDown size={16}/>
-          <select id="proof-feature" value={item.id} onChange={e => select(Number(e.target.value))}>
-            {items.map(i => <option key={i.id} value={i.id}>{itemKey(i,prefix)} — {i.title}</option>)}
-          </select>
-          </div>
-        </div>
+        <FeaturePicker items={items} prefix={prefix} item={item} select={select}/>
         <div className="feature-data">
           <div><small>Business value</small><strong>{item.value===undefined?'Not scored':item.value+'/100'}</strong></div>
           <div><small>Story points</small><strong>{item.points ?? 'Unestimated'}</strong></div>
@@ -69,7 +122,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
             <div className="story-fields">
               {(Object.keys(storyFields) as (keyof typeof storyFields)[]).map(field =>
                 <label key={field}>{storyFields[field]}
-                  <input id={'proof-'+field} value={story[field]} placeholder={{role:'User or role', goal:'Action or capability', benefit:'Expected outcome'}[field]}
+                  <input autoComplete="off" id={'proof-'+field} value={story[field]} placeholder={{role:'User or role', goal:'Action or capability', benefit:'Expected outcome'}[field]}
                     onChange={e => save({...spec, story:{...story, [field]:e.target.value}})}/>
                 </label>)}
             </div>
@@ -92,7 +145,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
                 <button className="icon" aria-label={'Delete criterion '+(index+1)} onClick={() => setRemove(index)}><Trash2/></button>
               </div>
               {steps.map(step => <label key={step}>{step[0].toUpperCase()+step.slice(1)}
-                <textarea rows={2} id={step==='given' ? 'proof-criterion-'+index : undefined}
+                <textarea autoComplete="off" rows={2} id={step==='given' ? 'proof-criterion-'+index : undefined}
                   value={criterion[step]} placeholder={{given:'Starting condition',when:'User action',then:'Expected result'}[step]}
                   onChange={e => changeCriterion(index,{[step]:e.target.value, verified:false})}/>
               </label>)}
@@ -111,13 +164,13 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
                 <select id={'proof-'+id} value={entry?.status ?? ''} className={entry?.status}
                   onChange={e => {
                     const value = e.target.value
-                    if (value === 'excluded') setExclude(id)
+                    if (value === 'excluded') assess(id, {status:'excluded'})
                     else assess(id, value === 'covered' || value === 'missing' ? {status:value} : undefined)
                   }}>
                   <option value="">Unassessed</option><option value="covered">Covered</option>
                   <option value="missing">Missing</option><option value="excluded">Not applicable</option>
                 </select>
-                {entry?.status === 'excluded' && <small>{entry.reason} <button className="guide-link" onClick={() => setExclude(id)}>Edit reason</button></small>}
+                {entry?.status === 'excluded' && <small>{entry.reason} <button className="guide-link" onClick={() => setExclude(id)}>{entry.reason ? 'Edit reason' : 'Add reason (optional)'}</button></small>}
               </div>
             })}
           </section>
@@ -129,13 +182,13 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
               <b>{score === null ? 'No score' : score+'%'}</b>
               <span>{covered} of {applicable} applicable</span>
             </div>
-            {score !== null ? <progress aria-label="Scenario coverage" max={applicable} value={covered}/> : <p>No applicable categories. Review the reasons for exclusion.</p>}
+            {score !== null ? <progress aria-label="Scenario coverage" max={applicable} value={covered}/> : <p>No applicable categories. Review your selections.</p>}
             <div className="score-counts">
               <span>{result.missing} missing</span><span>{result.unassessed} unassessed</span><span>{result.excluded} excluded</span>
             </div>
             <small>Coverage alone cannot guarantee requirement quality.</small>
             <details><summary>How is this calculated?</summary>
-              <p>Covered categories ÷ applicable categories × 100, rounded to the nearest whole percent. Only justified exclusions leave the denominator. Missing and unassessed categories count as incomplete.</p>
+              <p>Covered categories ÷ applicable categories × 100, rounded to the nearest whole percent. Not applicable categories are excluded with or without a reason. Missing and unassessed categories count as incomplete.</p>
               <p>Story fields and verified criteria are checked separately for release warnings. They do not affect the percentage.</p>
             </details>
           </section>
@@ -149,14 +202,13 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
       </div>
     </>}
     {exclude && <Dialog title="Why is this not applicable?" close={() => setExclude(undefined)}>
-      <form onSubmit={e => {
+      <form autoComplete="off" onSubmit={e => {
         e.preventDefault()
         const reason = String(new FormData(e.currentTarget).get('reason')).trim()
-        if (!reason) return
         assess(exclude,{status:'excluded',reason})
         setExclude(undefined)
       }}>
-        <label>{categories[exclude][0]}<input name="reason" placeholder="Give a short reason" required pattern=".*\S.*" maxLength={240}
+        <label>{categories[exclude][0]} (optional)<textarea autoComplete="off" name="reason" rows={3} placeholder="Add a note for your team" maxLength={240}
           defaultValue={previous?.status === 'excluded' ? previous.reason : ''}/></label>
         <footer><button type="button" onClick={() => setExclude(undefined)}>Cancel</button><button className="primary">Save reason</button></footer>
       </form>

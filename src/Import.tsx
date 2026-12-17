@@ -153,12 +153,12 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
         <p>Only a title is required. Add one or several work items. Use a stable external ID if you plan to update them later.</p>
         {manualRows.map((row,n)=><div className="box" key={n}><div className="lab-row"><strong>Work item {n+1}</strong>{manualRows.length>1&&<button onClick={()=>setManual(manualRows.filter((_,i)=>i!==n))}>Remove</button>}</div>
           <div className="lab-grid">{[...manual,...(more?extra:[])].map((k,j)=><label key={k}>{k}{k==='Priority'?<select value={row[j]} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}><option value="">Unassigned</option>{priorities.slice(0,-1).map(p=><option key={p}>{p}</option>)}</select>:
-          <input value={row[j]} maxLength={k==='Title'?500:5000} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}/>}</label>)}</div></div>)}
+          <input autoComplete="off" value={row[j]} maxLength={k==='Title'?500:5000} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}/>}</label>)}</div></div>)}
         <div className="lab-row"><button onClick={()=>setManual([...manualRows,blank()])}><Plus/>Add another item</button><button onClick={()=>expand(!more)}>{more?'Hide':'Show'} additional fields</button></div>
       </>:<>
         <label><input type="checkbox" checked={titlesOnly} onChange={e=>plain(e.target.checked)}/> One title per line, without a header</label>
         <label>{titlesOnly?'Paste or type your list of work items':'Paste rows with a header line from a spreadsheet, or paste CSV'}
-          <textarea maxLength={2000000} rows={8} placeholder={titlesOnly?'Improve onboarding\nFix export errors':'Title\tStory points\tBusiness value\nImprove onboarding\t5\t80'} value={paste} onChange={e=>type(e.target.value)}/></label>
+          <textarea autoComplete="off" maxLength={2000000} rows={8} placeholder={titlesOnly?'Improve onboarding\nFix export errors':'Title\tStory points\tBusiness value\nImprove onboarding\t5\t80'} value={paste} onChange={e=>type(e.target.value)}/></label>
       </>}
       {mode!=='File'&&<button className="primary" onClick={selectSource} disabled={mode==='Paste table'?!paste.trim():!manualRows.some(r=>r.some(Boolean))}>Review items <ArrowRight/></button>}
       <details><summary>How to export your backlog from Jira</summary>
@@ -176,12 +176,12 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
       {fields.includes('effort')&&!settings.values.effortUnit&&rows.some(r=>r[fields.indexOf('effort')])&&<p className="caution">Effort has no confirmed unit. Choose Map values and units to use person-months for RICE.</p>}
       <div className="lab-row">
         {book.encoding==='XLSX'&&<label>Worksheet<select value={settings.sheet} onChange={e=>analyze(book,name,'',e.target.value)}>{book.sheets.map(sh=><option key={sh.name}>{sh.name}</option>)}</select></label>}
-        <label>Header row<input type="number" min={1} max={sheet?.rows.length} value={settings.header+1} onChange={e=>analyze(book,name,'',settings.sheet,Math.max(0,+e.target.value-1))}/></label>
+        <label>Header row<input autoComplete="off" type="number" min={1} max={sheet?.rows.length} value={settings.header+1} onChange={e=>analyze(book,name,'',settings.sheet,Math.max(0,+e.target.value-1))}/></label>
         {file&&book.encoding!=='XLSX'&&<>
           <label>Delimiter<select value={book.delimiter} onChange={e=>parseFile(file,e.target.value,book.encoding)}>{Object.entries(delimiters).map(([v,k])=><option key={k} value={v}>{k}</option>)}</select></label>
           <label>Encoding<select value={book.encoding} onChange={e=>parseFile(file,book.delimiter,e.target.value)}>{['utf-8','windows-1251','windows-1252'].map(k=><option key={k}>{k}</option>)}</select></label></>}
         <label>Source system<select value={settings.system} onChange={e=>identify({...settings,system:e.target.value})}>{['Jira','Spreadsheet','Manual'].map(k=><option key={k}>{k}</option>)}</select></label>
-        <label>Source identifier<input value={settings.instance} placeholder="e.g. North team Jira" onChange={e=>identify({...settings,instance:e.target.value})}/></label>
+        <label>Source identifier<input autoComplete="off" value={settings.instance} placeholder="e.g. North team Jira" onChange={e=>identify({...settings,instance:e.target.value})}/></label>
       </div>
       <small>Reuse the same identifier on later imports. Changing source or parsing options resets field suggestions.</small>
       <div className="sheet"><table><thead><tr>{headers.map((h,j)=><th key={j}>{h}</th>)}</tr></thead><tbody>{rows.slice(0,3).map((r,n)=><tr key={n}>{headers.map((_,j)=><td key={j}>{r[j]?.slice(0,90)}</td>)}</tr>)}</tbody></table></div>
@@ -204,7 +204,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
             {templates.filter(t=>t.settings.instance===settings.instance&&t.settings.system===settings.system).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <button onClick={()=>resetMappings(headers,rows,{...settings,values:{},ignore:[]})}>Reset suggestions</button>
           <label>Show<select value={filter} onChange={e=>filterBy(e.target.value)}>{statuses.map(k=><option key={k}>{k}</option>)}</select></label>
-          <label>Search destinations<input type="search" value={query} onChange={e=>search(e.target.value)}/></label>
+          <label>Search destinations<input autoComplete="off" type="search" value={query} onChange={e=>search(e.target.value)}/></label>
           <label><input type="checkbox" checked={details} onChange={e=>all(e.target.checked)}/> Expand all details</label>
         </div>
         <p>Confidence is based on field names and examples. Unmapped columns are skipped unless you choose to keep them.</p>
@@ -234,7 +234,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
           const options=k==='priority'?priorities:k==='moscow'?groups:undefined
           const update=(x:string)=>set({values:{...settings.values,[id]:x}})
           return <tr key={id}><td>{names[k]??k}</td><td>{v}</td><td>{options?<select aria-label={'Map '+v} value={val} onChange={e=>update(e.target.value)}>
-            {[...new Set([val,...options])].map(a=><option key={a}>{a}</option>)}</select>:<input aria-label={'Map '+v} value={val} onChange={e=>update(e.target.value)}/>}</td>
+            {[...new Set([val,...options])].map(a=><option key={a}>{a}</option>)}</select>:<input autoComplete="off" aria-label={'Map '+v} value={val} onChange={e=>update(e.target.value)}/>}</td>
             <td>{['status','type'].includes(k)&&<input aria-label={'Include '+v} type="checkbox" checked={!settings.ignore.includes(token)} onChange={e=>set({ignore:e.target.checked?settings.ignore.filter(x=>x!==token):[...settings.ignore,token]})}/>}</td></tr>
         })}
       </tbody></table></div>
@@ -269,12 +269,12 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
       {filtered.length>40&&<div className="lab-row"><button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>{page+1} / {Math.ceil(filtered.length/40)}<button disabled={(page+1)*40>=filtered.length} onClick={()=>turn(page+1)}>Next</button></div>}
       {step===5&&<button className="guide-link" onClick={()=>jump(2)}>Review field and value mappings</button>}
     </section>}
-    {editing!==undefined&&<Dialog title="Correct row" close={()=>edit(undefined)} wide><form onSubmit={e=>{
+    {editing!==undefined&&<Dialog title="Correct row" close={()=>edit(undefined)} wide><form autoComplete="off" onSubmit={e=>{
       e.preventDefault()
       const f=new FormData(e.currentTarget)
       correct({...changes,[editing]:headers.map((_,j)=>String(f.get('c'+j)??''))});edit(undefined)
     }}>
-      {headers.map((h,j)=><label key={j}>{h} ({j+1})<textarea name={'c'+j} rows={1} defaultValue={rows[editing][j]}/></label>)}
+      {headers.map((h,j)=><label key={j}>{h} ({j+1})<textarea autoComplete="off" name={'c'+j} rows={1} defaultValue={rows[editing][j]}/></label>)}
       <footer><button className="primary">Save correction</button></footer>
     </form></Dialog>}
     {step>0&&step<6&&<div className="lab-row">
@@ -289,7 +289,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
         <button onClick={()=>{if(confirm('Undo this import?')){try{void commit(undoImport(data,data.batches![0])).then(()=>go('Import History')).catch(e=>warn(String(e)))}catch(e){warn(String(e))}}}}>Undo import</button>
       </div>
       <p>Save column choices, value conversions, filters and file settings. Templates may include source labels. Avoid sensitive values.</p>
-      <div className="lab-row"><label>Template name<input value={templateName} onChange={e=>rename(e.target.value)}/></label><button disabled={!templateName.trim()} onClick={saveTemplate}>Save mapping template</button></div>
+      <div className="lab-row"><label>Template name<input autoComplete="off" value={templateName} onChange={e=>rename(e.target.value)}/></label><button disabled={!templateName.trim()} onClick={saveTemplate}>Save mapping template</button></div>
       {template&&<p>Template — {template.name}</p>}
       <button className="primary" onClick={()=>go('Smart Import')}>Import another backlog</button>
     </section>}
@@ -327,8 +327,8 @@ export function Templates({data,change,go}:Props){
     {list.map(t=><section key={t.id}><h2>{t.name}</h2><p>{t.settings.system} {t.settings.instance} / {t.headers.length} columns</p>
       <div className="lab-row"><button onClick={()=>set(t)}>Edit template</button><button onClick={()=>save([...list,{...t,id:uid(),name:t.name+' copy'}])}>Duplicate</button>
         <button onClick={()=>{if(confirm('Delete this template?'))save(list.filter(x=>x!==t))}}>Delete</button></div></section>)}
-    {draft&&<Dialog title="Edit template" close={()=>set(undefined)} wide><form onSubmit={e=>{e.preventDefault();save(list.map(x=>x.id===draft.id?draft:x))}}>
-      <label>Name<input required value={draft.name} onChange={e=>set({...draft,name:e.target.value})}/></label>
+    {draft&&<Dialog title="Edit template" close={()=>set(undefined)} wide><form autoComplete="off" onSubmit={e=>{e.preventDefault();save(list.map(x=>x.id===draft.id?draft:x))}}>
+      <label>Name<input autoComplete="off" required value={draft.name} onChange={e=>set({...draft,name:e.target.value})}/></label>
       {draft.headers.map((h,j)=><label key={j}>{h}<select value={draft.fields[j]} onChange={e=>set({...draft,fields:draft.fields.map((v,i)=>i===j?e.target.value:v)})}>{Object.entries(labels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>)}
       <footer><button className="primary" disabled={!draft.fields.includes('title')||conflicts(draft.fields).some(Boolean)}>Save changes</button></footer>
     </form></Dialog>}

@@ -1,4 +1,18 @@
-import type { Item } from './model.ts'
+import { itemKey, type Item } from './model.ts'
+
+export function searchFeatures(items: Item[], prefix: string, query: string) {
+  const search = query.trim().toLowerCase()
+  if (!search) return items
+  const terms = search.split(/\s+/)
+  const exact: Item[] = [], matches: Item[] = []
+  for (const item of items) {
+    const keys = [itemKey(item, prefix), item.info?.key ?? ''].map(key => key.toLowerCase())
+    const text = keys.join(' ') + ' ' + item.title.toLowerCase()
+    if (keys.includes(search)) exact.push(item)
+    else if (terms.every(term => text.includes(term))) matches.push(item)
+  }
+  return exact.concat(matches)
+}
 
 export const categories = {
   happy: ['Happy path', 'Describe the successful result the user should see.'],
@@ -17,7 +31,7 @@ export const categoryIds = Object.keys(categories) as Category[]
 export const storyFields = { role: 'As a', goal: 'I want', benefit: 'So that' }
 export const steps = ['given', 'when', 'then'] as const
 export type Criterion = Record<typeof steps[number], string> & { verified: boolean; id?:string; proposal?:string }
-export type Assessment = { status: 'covered' | 'missing' } | { status: 'excluded'; reason: string }
+export type Assessment = { status: 'covered' | 'missing' } | { status: 'excluded'; reason?: string }
 export type Requirements = {
   story: Record<keyof typeof storyFields, string>
   criteria: Criterion[]
@@ -46,7 +60,7 @@ export function review(spec: Requirements = blankRequirements()) {
   for (const id of categoryIds) {
     const a = coverage[id]
     if (a?.status === 'covered') covered++
-    else if (a?.status === 'excluded' && a.reason.trim()) excluded++
+    else if (a?.status === 'excluded') excluded++
     else {
       if (a?.status === 'missing') missing++
       const [label, action] = categories[id]

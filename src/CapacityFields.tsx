@@ -33,7 +33,7 @@ export function CapacityFields({ scenario }: { scenario: Scenario }) {
     </fieldset>
     <div>
       <label>Team capacity ({units[unit].toLowerCase()})
-        <input required type="number" {...inputLimits(unit, true)} name="capacity" aria-describedby="capacity-help"
+        <input autoComplete="off" required type="number" {...inputLimits(unit, true)} name="capacity" aria-describedby="capacity-help"
           value={draft[unit]} onChange={event => changeCapacity(event.target.value)}/>
       </label>
       <small id="capacity-help" className="mt-2">

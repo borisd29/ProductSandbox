@@ -28,9 +28,18 @@ button.readiness:hover { border-color: currentColor }
 .proof-card textarea { resize: vertical; font-size: 13px }
 .feature-summary { display: flex; gap: 24px; align-items: center; margin-bottom: 20px }
 .feature-picker { flex: 1; min-width: 0 }
-.feature-picker .selector { margin-top: 7px; border: 1px solid #cfd8e6; padding: 10px 12px; font-weight: 600; justify-content: space-between }
-.feature-picker .selector svg { flex: none }
-.feature-picker .selector select { height: 100% }
+.feature-picker label { color: var(--muted) }
+.feature-picker strong { display: block; margin-top: 3px; font-size: 16px }
+.feature-search { position: relative; margin-top: 10px }
+.feature-search > svg { position: absolute; top: 13px; left: 12px; color: var(--muted); pointer-events: none }
+.feature-search #proof-feature { padding-left: 36px }
+.feature-results { position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 2; background: white; border: 1px solid #cfd8e6; border-radius: 9px; box-shadow: 0 8px 24px #1723381c; overflow: hidden }
+.feature-results ul { max-height: min(320px, 42vh); overflow-y: auto; overscroll-behavior: contain }
+.feature-results li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; cursor: pointer }
+.feature-results li.highlighted { background: #edf3ff; color: #1745b2 }
+.feature-results li:hover { background: #e4edff }
+.feature-results li svg { flex: none; color: var(--blue) }
+.feature-results p { padding: 12px; margin: 0 }
 .feature-data { display: flex; gap: clamp(16px,3vw,48px); align-items: center }
 .feature-data small { margin-bottom: 6px }
 .proof-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 20px; align-items: start }

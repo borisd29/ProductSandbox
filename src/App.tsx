@@ -5,12 +5,12 @@ import { Box, Calculator, Check, ChevronDown, ChevronRight, CircleCheck,
   Gem, ListFilter, PanelLeft, Hash } from 'lucide-react'
 import { backlogValue, valueShare, itemKey, uniqueKeys, nextItemId } from './model'
 import { capacityStatus, effortDifference, effortLabel, estimate, formatEffort, inputLimits,
-  timeInHours, units, valuePoints, demo, formatUsage, priorities, removeItem, summarize, withCapacity,
+  timeInHours, units, valuePoints, formatUsage, priorities, removeItem, summarize, withCapacity,
   type Unit, type Item, type Scenario } from './model'
 import { CapacityFields } from './CapacityFields'
 import { Dialog } from './Dialog'
 import { SpecProof, SpecGuide } from './SpecProof'
-import { needsReview, review, seedExamples } from './requirements'
+import { needsReview, review } from './requirements'
 import { GuideSection, QuickGuide, type Topic } from './Guide'
 
 import { LayoutDashboard, Upload, History, TableProperties, ListTodo } from 'lucide-react'
@@ -18,15 +18,11 @@ import {Overview,SourceDetails} from './Overview'
 import {PriorityLab} from './PriorityLab'
 import {Importer,Templates,HistoryView} from './Import'
 import {savedWorkspace,persist} from './database'
-import {priorityDemo} from './samples'
+import {demoChanges,prepareWorkspace} from './demoData'
 import {type Screen,get,relationIndex} from './schema'
 import {release} from './scoring'
 import type {Workspace} from './model'
 import './lab.css'
-
-function initializeItems(items:Item[]) {
-  return seedExamples(items).map(i=>!i.spec?i:{...i,spec:{...i.spec,criteria:i.spec.criteria.map((c,index)=>({...c,id:c.id??i.id+'-'+index}))}})
-}
 
 function Gauge({ percent }: { percent: number }) {
   return <div className="gauge" aria-hidden="true">
@@ -34,7 +30,7 @@ function Gauge({ percent }: { percent: number }) {
   </div>
 }
 
-type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
+type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'clearDemo' | 'help' | 'deleteScenario' | 'keys'
 
 const destinations=[
   ['Overview',LayoutDashboard],['Product Backlog',ListTodo],['PriorityLab',ListChecks],['ScopeShift',Layers],['SpecProof',FileCheck2],
@@ -46,8 +42,7 @@ export default function App(){
   const [error,warn]=useState('')
   useEffect(()=>{
     savedWorkspace(project).then(w=>{
-      const base=w??(project==='main'?demo:priorityDemo())
-      show({...base,items:initializeItems(base.items)})
+      show(prepareWorkspace(project,w))
     }).catch(()=>warn('Cannot open this project. Check browser storage and reload. Your existing records have not been overwritten.'))
   },[project])
   if(!initial)return <main><p>{error||'Opening local workspace…'}</p></main>
@@ -72,6 +67,10 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
     void persist(project,w,true).then(()=>setFailed(false)).catch(()=>setFailed(true)).finally(()=>pending(n=>n-1))
   }
   const [modal, show] = useState<Modal>()
+  const [demoError,setDemoError] = useState('')
+  const [applying,setApplying] = useState(false)
+  const resetting = modal === 'reset'
+  const preview = resetting || modal === 'clearDemo' ? demoChanges(data,project,resetting) : undefined
   const [topic, setTopic] = useState<Topic>()
   const [editing, edit] = useState<Item>()
   const [search, setSearch] = useState('')
@@ -160,9 +159,9 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       const plan = withCapacity(scenario, form.get('unit') as Unit, Number(form.get('capacity')))
       if (modal === 'new') {
         const scope = form.has('copy') ? [...scenario.scope] : []
-        setData({ ...data, active: scenarios.length, scenarios: [...scenarios, { ...plan, name, scope }] })
+        setData({ ...data, active: scenarios.length, scenarios: [...scenarios, { ...plan, name, scope, sample:undefined }] })
         clearFilters()
-      } else update({ ...plan, name })
+      } else update({ ...plan, name, sample:undefined })
     }
     close()
   }
@@ -189,7 +188,8 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       </nav>
       <div className="mt-auto p-4">
         <button className="navlink" onClick={() => guide()}><CircleHelp/>Quick guide</button>
-        <button className="navlink" onClick={() => {setMenu(false); show('reset')}}><RotateCcw/>Reset demo data</button>
+        <button className="navlink" onClick={() => {setMenu(false); setDemoError(''); show('clearDemo')}}><Trash2/>Delete demo data</button>
+        <button className="navlink" onClick={() => {setMenu(false); setDemoError(''); show('reset')}}><RotateCcw/>Reset demo data</button>
       </div>
       <div className="profile flex items-center gap-3"><span>PO</span><div><strong>Product Owner</strong><small>{project==='demo'?'Demo project':'Local workspace'}</small></div></div>
     </aside>
@@ -203,7 +203,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         </div>
       </header>
       <main>
-        {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
+        {!saved && <p className="warning mb-4">Changes could not be saved. Back up your project from Overview and check browser storage.</p>}
         {project==='demo'&&<div className="unit-note mb-4">Synthetic demo project <button className="guide-link ml-3" onClick={switchProject}>Return to my workspace</button></div>}
         {page==='Overview'?<Overview {...props} project={project} switchProject={switchProject}/>:
           page==='PriorityLab'?<PriorityLab {...props} key={version} incomplete={featureId===-1}/>:
@@ -280,7 +280,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
           <div className="toolbar flex items-center gap-2.5 flex-wrap">
             <h2>Product backlog</h2><span className="count">{items.length}</span>
             <button className="guide-link" onClick={() => show('keys')}><Hash/>Item IDs</button>
-            <label className="search"><Search/><input type="search" aria-label="Search backlog" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)}/></label>
+            <label className="search"><Search/><input autoComplete="off" type="search" aria-label="Search backlog" placeholder="Search items..." value={search} onChange={e => setSearch(e.target.value)}/></label>
             <div className="selector compact control"><ListFilter/>{filter === 'All items' ? 'Filter' : filter}
               <select aria-label="Filter backlog" value={filter} onChange={e => setFilter(e.target.value)}>
                 {['All items','In scope','Out of scope',...priorities].map(v => <option key={v}>{v}</option>)}
@@ -322,8 +322,8 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       </main>
     </div>
     {(modal === 'new' || modal === 'settings') && <Dialog title={modal === 'new' ? 'New scenario' : 'Scenario settings'} close={close}>
-      <form onSubmit={submit}>
-        <label>Scenario name<input required pattern=".*\S.*" name="name" maxLength={50} defaultValue={modal === 'new' ? '' : scenario.name} onInput={e => e.currentTarget.setCustomValidity('')}/></label>
+      <form autoComplete="off" onSubmit={submit}>
+        <label>Scenario name<input autoComplete="off" required pattern=".*\S.*" name="name" maxLength={50} defaultValue={modal === 'new' ? '' : scenario.name} onInput={e => e.currentTarget.setCustomValidity('')}/></label>
         <CapacityFields scenario={scenario}/>
         {modal === 'new' ? <label><input type="checkbox" name="copy" defaultChecked/> Copy scope from {scenario.name}</label> :
           scenarios.length > 1 && <button type="button" className="remove" onClick={() => show('deleteScenario')}><Trash2/>Delete scenario</button>}
@@ -331,9 +331,9 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       </form>
     </Dialog>}
     {modal === 'keys' && <Dialog title="Backlog item IDs" close={close}>
-      <form onSubmit={submit}>
+      <form autoComplete="off" onSubmit={submit}>
         <p>Each item has a unique ID for search and discussion. In PS-101, PS stands for ProductSandbox and 101 is the item number.</p>
-        <label>Project prefix<input name="identifier" required pattern="[a-zA-Z][a-zA-Z0-9]{0,9}" maxLength={10}
+        <label>Project prefix<input autoComplete="off" name="identifier" required pattern="[a-zA-Z][a-zA-Z0-9]{0,9}" maxLength={10}
           defaultValue={prefix} onInput={e => e.currentTarget.setCustomValidity('')}/></label>
         <small>Start with a letter and use up to 10 letters or digits. For example, CRM gives you CRM-101.</small>
         <p>Changing the prefix updates automatic IDs across all scenarios. Custom IDs stay the same. Edit an item to give it a custom ID.</p>
@@ -341,23 +341,23 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       </form>
     </Dialog>}
     {modal === 'item' && <Dialog title={editing ? 'Edit ' + itemKey(editing, prefix) : 'Add backlog item'} close={close}>
-      <form onSubmit={submit}>
-        <label>Item title<input required pattern=".*\S.*" name="name" maxLength={500} defaultValue={editing?.title}/></label>
-        <label>Description<textarea name="description" rows={2} defaultValue={editing?.info?.description}/></label>
-        <label>Notes<textarea name="notes" rows={2} defaultValue={editing?.info?.notes}/></label>
+      <form autoComplete="off" onSubmit={submit}>
+        <label>Item title<input autoComplete="off" required pattern=".*\S.*" name="name" maxLength={500} defaultValue={editing?.title}/></label>
+        <label>Description<textarea autoComplete="off" name="description" rows={2} defaultValue={editing?.info?.description}/></label>
+        <label>Notes<textarea autoComplete="off" name="notes" rows={2} defaultValue={editing?.info?.notes}/></label>
         {editing&&<SourceDetails item={editing} items={items}/>}
         <div>
           <div className="grid grid-cols-2 gap-3">
-            <label>Item ID<input name="identifier" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}" maxLength={24}
+            <label>Item ID<input autoComplete="off" name="identifier" pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,23}" maxLength={24}
               placeholder={automaticKey} defaultValue={editing?.customKey} onInput={e => e.currentTarget.setCustomValidity('')}/></label>
             <label>Priority<select name="priority" defaultValue={editing?.priority ?? 'Unassigned'}>{priorities.map(p => <option key={p}>{p}</option>)}</select></label>
           </div>
           <small className="mt-2">Leave blank for {automaticKey} or enter a unique ID like CRM-42. Use letters, digits, hyphens or underscores.</small>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <label>{units[unit]}<input type="number" name="estimate" {...inputLimits(unit)} min="0" step={unit==="points"?0.01:inputLimits(unit).step}
+          <label>{units[unit]}<input autoComplete="off" type="number" name="estimate" {...inputLimits(unit)} min="0" step={unit==="points"?0.01:inputLimits(unit).step}
             defaultValue={editing ? estimate(editing, unit) : undefined}/></label>
-          <label>Business value (1–100)<input type="number" name="value" min="1" max="100" defaultValue={editing?.value}/></label>
+          <label>Business value (1–100)<input autoComplete="off" type="number" name="value" min="1" max="100" defaultValue={editing?.value}/></label>
         </div>
         <div>
           <GuideSection topic={estimateTopic}/>
@@ -376,9 +376,32 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
       <p>Delete “{scenario.name}”? Your backlog will stay intact.</p>
       {actions('Delete scenario', () => {setData({ ...data, active: 0, scenarios: scenarios.filter((_,i) => i !== active) }); close()}, true)}
     </Dialog>}
-    {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
-      <p>This will replace this project’s backlog, requirements, import history and release scenarios with the original demo. This action cannot be undone.</p>
-      {actions('Reset demo data', () => {setData(project==='demo'?{...priorityDemo(),templates:data.templates,preferences:data.preferences}:{...data,...demo, prefix:undefined, batches:[], items:initializeItems(demo.items)});go('Overview'); close()}, true)}
+    {preview && <Dialog title={resetting ? 'Reset demo data?' : 'Delete demo data?'} close={close}>
+      <div className="grid gap-3">
+        <p>{resetting ? 'Restore the original sample items, requirements and release scenarios in this project.' :
+          preview.removed.length || preview.removedPlans.length ? 'Remove the samples from this project. You can restore the originals with Reset demo data.' :
+          'There is no demo data to delete in this project. Use Reset demo data to restore the samples.'}</p>
+        {!!(preview.removed.length || preview.removedPlans.length) && <details>
+          <summary>Review affected items ({preview.removed.length}) and scenarios ({preview.removedPlans.length})</summary>
+          {preview.removed.map(i=><p key={i.id}>{itemKey(i,prefix)} — {i.title}</p>)}
+          {preview.removedPlans.map(name=><p key={name}>{name}</p>)}
+        </details>}
+        {!!preview.removed.length && <strong>Edits to these samples will be lost. They will be removed from all release selections.</strong>}
+        <p>Your own items, imports, release plans and settings will stay.</p>
+        {demoError && <p className="warning" role="alert">{demoError}</p>}
+      </div>
+      <footer><button onClick={close}>Cancel</button>
+        {(resetting || !!preview.removed.length || !!preview.removedPlans.length) && <button className={resetting?'primary':'danger'} disabled={applying} onClick={async()=>{
+          setApplying(true)
+          try {
+            await commit(preview.workspace)
+            setLastIncluded(undefined)
+            go('Overview')
+            close()
+          } catch { setDemoError('Could not save this change. Check browser storage and try again.') }
+          finally { setApplying(false) }
+        }}>{resetting?'Reset demo data':'Delete demo data'}</button>}
+      </footer>
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
       <p className="mb-3">Differences are relative to {scenario.name}. Effort differences appear only for fully estimated plans using the same unit.</p>

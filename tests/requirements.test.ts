@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demo, removeItem, restoreWorkspace, summarize } from '../src/model.ts'
-import { blankRequirements, categoryIds, needsReview, review, seedExamples } from '../src/requirements.ts'
+import { blankRequirements, categoryIds, needsReview, review, searchFeatures, seedExamples } from '../src/requirements.ts'
+
+test('feature search matches title words and display or imported keys, prioritizing exact IDs', () => {
+  const items = [...demo.items, {...demo.items[0], id: 200, customKey:'CRM-1', info:{key:'JIRA-42'}}]
+  const ids = (q: string) => searchFeatures(items, 'CRM', q).map(i => i.id)
+  assert.deepEqual(ids('  csv REPORT '), [103])
+  assert.equal(ids('crm-1')[0], 200)
+  assert.deepEqual(ids('jira-42'), [200])
+  assert.deepEqual(ids('crm-101'), [101])
+  assert.deepEqual(ids('nothing here'), [])
+  assert.deepEqual(ids(' '), items.map(i => i.id))
+})
 
 test('all ten unassessed categories count, including on an empty story', () => {
   const result = review()
@@ -12,7 +23,7 @@ test('all ten unassessed categories count, including on an empty story', () => {
   assert.ok(result.tips.some(t => t.target === 'benefit'))
   assert.ok(result.tips.some(t => t.target === 'criteria'))
 })
-test('only justified exclusions reduce the denominator', () => {
+test('exclusions with or without a reason reduce the denominator', () => {
   const spec = blankRequirements()
   spec.coverage = {
     happy: {status:'covered'}, access: {status:'missing'},
@@ -20,14 +31,15 @@ test('only justified exclusions reduce the denominator', () => {
     approval: {status:'excluded',reason:'No decisions required'},
   }
   const r = review(spec)
-  assert.deepEqual([r.covered,r.missing,r.unassessed,r.excluded,r.applicable,r.score], [1,1,7,1,9,11])
+  assert.deepEqual([r.covered,r.missing,r.unassessed,r.excluded,r.applicable,r.score], [1,1,6,2,8,13])
+  assert.ok(!r.tips.some(t => t.target === 'recovery'))
   assert.ok(r.tips.some(t => t.target === 'access'))
   assert.ok(!r.tips.some(t => t.target === 'approval'))
   assert.deepEqual(review(spec),r)
 })
 test('zero applicable categories has no percentage and requires a review', () => {
   const spec = blankRequirements()
-  for (const id of categoryIds) spec.coverage[id] = {status:'excluded',reason:'Outside feature boundary'}
+  for (const id of categoryIds) spec.coverage[id] = {status:'excluded'}
   assert.equal(review(spec).score, null)
   assert.equal(review(spec).complete, false)
   assert.ok(review(spec).tips.some(t => t.target === 'checklist'))

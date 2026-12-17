@@ -102,6 +102,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
     download((simulation?'what-if':'priorities')+'.'+format.toLowerCase(),format==='JSON'?{settings:p,table}:table)
   }
   const shown=columns.filter(k=>!hidden.includes(k))
+  const showResult=method!=='MoSCoW'||!shown.includes('moscow')
   function paste(text:string,n:number,k:string){
     const rows=csv(text,'\t').sheets[0].rows
     const changes=new Map<number,Item>()
@@ -158,17 +159,19 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
     </section>
     <section>
       <div className="lab-row">
-        <label>Search backlog<input type="search" value={query} onChange={e=>{search(e.target.value);move(0)}}/></label>
+        <label>Search backlog<input autoComplete="off" type="search" value={query} onChange={e=>{search(e.target.value);move(0)}}/></label>
         <label>Filter<select value={filter} onChange={e=>{setFilter(e.target.value);move(0)}}>{['All items','Incomplete','Ready','Selected','Review later','Requirements gaps','High priority'].map(k=><option key={k}>{k}</option>)}</select></label>
         <label>Sort<select value={sort} onChange={e=>order(e.target.value)}>{['Priority order','Title','Reverse order','Business value'].map(k=><option key={k}>{k}</option>)}</select></label>
         <button onClick={()=>select(filtered.map(r=>r.item.id))}>Select filtered</button><button disabled={!selected.length} onClick={()=>select([])}>Clear ({selected.length})</button>
       </div>
       <div className="lab-row">
         <button disabled={!selected.length} onClick={()=>{map('');set('');open('bulk')}}>Bulk edit</button>
-        <button className="primary" disabled={!selected.length||!!simulation} onClick={()=>open('release')}>Send to ScopeShift ({selected.length})</button>
+        <button className="primary" disabled={!included.length||!!simulation} onClick={()=>open('release')}>Send to ScopeShift ({included.length})</button>
         <select aria-label="Export format" value={format} onChange={e=>file(e.target.value)}><option>CSV</option><option>XLSX</option><option>JSON</option></select>
         <button disabled={!chosen.length} onClick={exportRows}>Export {selected.length?'selected':'filtered'} ({chosen.length})</button>
       </div>
+      {simulation ? <small>Apply or discard your what-if changes before sending items to ScopeShift.</small> :
+        !included.length && <small>Select items in the table to add them to a ScopeShift release.</small>}
       {comparison?<p>Ranks compare positions within each framework. Ties share a rank. Categories remain unranked. A gap of three or more ranks is highlighted.</p>:
       <details><summary>Columns and editing tips</summary>
         <p>Tab moves to the next field. Enter commits a number. Paste cells from a spreadsheet into a numeric field. Empty values remain incomplete. Bulk edit can also copy a field from imported data.</p>
@@ -178,8 +181,8 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
       {!filtered.length?<p>No matching work items. Change the filter, import a backlog or add a new item.</p>:
       <div className="sheet"><table><thead><tr><th>Selected</th><th>Work item</th>
         {comparison?<><th>Jira priority</th>{methods.map(m=><th key={m}>{m}</th>)}<th>Highlights</th></>:<>
-          <th>Result</th>{shown.map(k=><th key={k} title={activeModel(p).criteria.find(c=>c.id===k)?.description||guides[method][2]}>{label(k,p)}</th>)}
-          <th>Calculation and gaps</th><th>Review later</th>
+          {showResult&&<th>Result</th>}{shown.map(k=><th key={k} title={activeModel(p).criteria.find(c=>c.id===k)?.description||guides[method][2]}>{k==='moscow'?'MoSCoW category':label(k,p)}</th>)}
+          <th>{method==='MoSCoW'?'What this means':method==='Value vs Effort'?'Quadrant and gaps':'Calculation and gaps'}</th><th>Review later</th>
         </>}<th>SpecProof</th></tr></thead><tbody>
         {visible.map((r,n)=>{
           const i=r.item,old=before.get(i.id)!,key=itemKey(i,data.prefix),ratings=maps.map(m=>m.get(i.id)!)
@@ -188,14 +191,14 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
             <td><input aria-label={'Select '+key} type="checkbox" checked={selected.includes(i.id)} onChange={()=>toggle(i.id)}/></td>
             <td><small>{key} {get(i,'key')!==key&&get(i,'key')}</small><button className="guide-link" disabled={!!simulation} onClick={()=>edit(i)}>{i.title}</button></td>
             {comparison?<><td>{get(i,'jiraPriority')||'—'}</td>{ratings.map((a,j)=><td key={j}>{rank(a)}</td>)}<td className="caution">{advice(ratings)}</td></>:<>
-              <td><strong>{r.rank?'#'+r.rank+' / ':''}{show(r)}</strong>
-                {simulation&&<small>Before {rank(old)} ({show(old)}) → {rank(r)}</small>}</td>
+              {showResult&&<td><strong>{r.rank?'#'+r.rank+' / ':''}{show(r)}</strong>
+                {simulation&&<small>Before {rank(old)} ({show(old)}) → {rank(r)}</small>}</td>}
               {shown.map(k=>{
                 const v=get(i,k),opts=options(k,p),name=label(k,p)+' for '+key
                 return <td key={k}>
                   {opts?<select aria-label={name} value={v} onChange={e=>write(i.id,k,e.target.value)}><option value="">Choose</option>
                     {[...new Set([...opts,...(v?[v]:[])])].map(a=><option key={a}>{a}</option>)}</select>:
-                    <input key={i.id+k+v} aria-label={name} type="text" inputMode="decimal" defaultValue={v}
+                    <input autoComplete="off" key={i.id+k+v} aria-label={name} type="text" inputMode="decimal" defaultValue={v}
                       onPaste={e=>{const text=e.clipboardData.getData('text');if(/[\t\n]/.test(text)){e.preventDefault();try{paste(text,n,k)}catch(e){problem(String(e))}}}}
                       onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}
                       onBlur={e=>{const x=e.target.value.trim().replace(',','.');if(x===v)return
@@ -207,7 +210,12 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
                   {simulation&&get(old.item,k)!==v&&<small>Was {get(old.item,k)||'empty'}</small>}
                 </td>
               })}
-              <td><details><summary>{r.missing.length?r.missing.length+' gaps':'Formula'}</summary>{r.explain}</details></td>
+              <td>{method==='MoSCoW'
+                ? <>{!r.category&&<strong>Incomplete. </strong>}{r.explain}</>
+                : <details><summary>{r.missing.length
+                  ? r.missing.length+(r.missing.length===1?' gap':' gaps')
+                  : method==='Value vs Effort'?'How this is classified':'Formula'}</summary>{r.explain}</details>}
+              </td>
               <td><input aria-label={'Review later '+key} type="checkbox" checked={i.reviewLater?.includes(method)??false}
                 onChange={e=>update(active.items.map(x=>x.id===i.id?{...i,reviewLater:e.target.checked?[...i.reviewLater??[],method]:i.reviewLater?.filter(v=>v!==method)}:x))}/></td>
             </>}
@@ -226,7 +234,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
       <label>Destination<select value={current} onChange={e=>{target(e.target.value);set('');map('')}}>{columns.map(k=><option key={k} value={k}>{label(k,p)}</option>)}</select></label>
       <label>Value source<select value={source} onChange={e=>map(e.target.value)}><option value="">Enter one value</option>
         {[...new Set(['points','value','priority',...fieldOptions])].map(k=><option key={k} value={k}>{names[k]??k}</option>)}</select></label>
-      {!source||source==='priority'&&current==='moscow'?<label>{source?'Map all selected priorities ('+[...new Set(included.map(r=>r.item.priority))].join(', ')+') to':'Value'}{options(current,p)?<select value={bulk} onChange={e=>set(e.target.value)}><option value="">Choose</option>{options(current,p)?.map(a=><option key={a}>{a}</option>)}</select>:<input value={bulk} onChange={e=>set(e.target.value)}/>}</label>:
+      {!source||source==='priority'&&current==='moscow'?<label>{source?'Map all selected priorities ('+[...new Set(included.map(r=>r.item.priority))].join(', ')+') to':'Value'}{options(current,p)?<select value={bulk} onChange={e=>set(e.target.value)}><option value="">Choose</option>{options(current,p)?.map(a=><option key={a}>{a}</option>)}</select>:<input autoComplete="off" value={bulk} onChange={e=>set(e.target.value)}/>}</label>:
       <p>Use each item’s source value as entered. No unit conversion is performed. Blank source cells are skipped. Verify the destination scale first.</p>}
       {error&&<p role="alert" className="problem">{error}</p>}
       <button className="primary" onClick={bulkEdit}>Review bulk change</button></div></Dialog>}

@@ -36,6 +36,12 @@ test('MoSCoW categories have no numeric score and priority does not imply a cate
   assert.equal(r.category,'Must Have')
   assert.equal(r.score,undefined)
 })
+test('MoSCoW explains each commitment and prompts for missing categories',()=>{
+  const explanations=groups.map(group=>rate(put(feature,'moscow',group),'MoSCoW').explain)
+  assert.equal(new Set(explanations).size,4)
+  assert.ok(explanations.every(Boolean))
+  assert.match(rate(feature,'MoSCoW').explain,/Choose a category/)
+})
 test('matrix thresholds and incomplete inputs',()=>{
   assert.equal(rate({...feature,value:60,points:5},'Value vs Effort').category,'Quick Wins')
   assert.equal(rate(feature,'Value vs Effort').category,'Major Projects')
@@ -71,4 +77,29 @@ test('fractional story points are counted without rounding to whole tasks',()=>{
   const result=release([{...feature,points:2.5}],plan,[feature.id],false,true)
   assert.equal(result.stats.effort,2.5)
   assert.equal(result.stats.remaining,37.5)
+})
+
+test('release preview distinguishes duplicates from additions per release',()=>{
+  const before=structuredClone(demo)
+  const mixed=release(demo.items,demo.scenarios[0],[101,104,101],false,true)
+  assert.deepEqual(mixed.alreadyIncluded,[101])
+  assert.deepEqual(mixed.added,[104])
+  assert.equal(mixed.existing.effort,32)
+  assert.equal(mixed.stats.effort,40)
+  const unchanged=release(demo.items,demo.scenarios[2],[101,104],false,true)
+  assert.deepEqual(unchanged.alreadyIncluded,[101,104])
+  assert.deepEqual(unchanged.added,[])
+  assert.deepEqual(unchanged.plan,demo.scenarios[2])
+  assert.deepEqual(demo,before)
+})
+test('capacity filter explains skipped items and distinguishes required work',()=>{
+  const data=priorityDemo()
+  const plan={...data.scenarios[0],scope:[],pointCapacity:10}
+  const result=release(data.items,plan,[4],true,true)
+  assert.deepEqual(result.skipped,[4])
+  assert.deepEqual(result.added,[])
+  assert.ok(result.warnings.some(w=>w.includes('Not enough capacity')))
+  const fits=release(data.items,{...plan,pointCapacity:13},[4],true,true)
+  assert.deepEqual(fits.added,[3,4])
+  assert.deepEqual(fits.alreadyIncluded,[])
 })

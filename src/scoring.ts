@@ -55,6 +55,12 @@ export function scoreInput(item:Item,k:string,v:string){
 }
 export type Rating={item:Item;score?:number;category?:string;rank?:number;missing:string[];explain:string}
 export const quadrants=['Quick Wins','Major Projects','Fill-ins','Reconsider']
+const commitments: Record<string,string> = {
+  'Must Have':'The release cannot go ahead without this item.',
+  'Should Have':'Important for this release, but it can wait if necessary.',
+  'Could Have':'Include this item if capacity remains after higher priorities.',
+  "Won't Have This Time":'Leave this item out of this release. Reconsider it later.',
+}
 export function rate(item:Item,method:Method,p=defaults):Rating{
   const keys=inputs(method,p)
   const values=keys.map(k=>get(item,k))
@@ -64,13 +70,15 @@ export function rate(item:Item,method:Method,p=defaults):Rating{
   })
   if(keys.includes('effort')&&get(item,'effort')&&get(item,'effortUnit')!=='Person-months')missing.push('Confirm effort in person-months')
   const result:Rating={item,missing,explain:missing.join(', ')}
-  if(missing.length)return result
+  if(missing.length)return method==='MoSCoW'
+    ? {...result,explain:'Choose a category to show how important this item is for the release.'}
+    : result
   const [a,b,c,d]=values.map(Number)
   switch(method){
     case 'RICE':return {...result,score:a*b*(c/100)/d,explain:a+' × '+b+' × '+c+'% ÷ '+d}
     case 'ICE':return {...result,score:a*b*c,explain:a+' × '+b+' × '+c}
     case 'WSJF':return {...result,score:(a+b+c)/d,explain:'('+a+' + '+b+' + '+c+') ÷ '+d}
-    case 'MoSCoW':return {...result,category:values[0],explain:'Assigned by the product team'}
+    case 'MoSCoW':return {...result,category:values[0],explain:commitments[values[0]]}
     case 'Value vs Effort':return {...result,category:quadrants[(b>=p.valueCut?0:2)+(a<=p.effortCut?0:1)],explain:'Value '+b+' vs '+p.valueCut+', points '+a+' vs '+p.effortCut}
     case 'Weighted':{
       const terms=activeModel(p).criteria.map((criterion,n)=>{
@@ -100,6 +108,9 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
   const byId=new Map(items.map(i=>[i.id,i]))
   const candidate=new Set([...scope,...ids])
   const existing=summarize(items,scenario)
+  const alreadyIncluded=[...new Set(ids)].filter(id=>initial.has(id))
+  const hasParentChoice=ids.some(id=>!initial.has(id)&&parents.get(id)?.some(child=>candidate.has(child.id)))
+  let overlap=false
   let remaining=existing.remaining
   const skipped=new Set<number>()
   function add(id:number,stack:Set<number>):boolean{
@@ -117,7 +128,11 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
     }
     const amount=estimate(item,scenario.unit)
     if(amount===undefined)warnings.add('Estimate needed — '+item.title)
-    if(greedy&&(amount===undefined||existing.missing.length))return false
+    if(greedy&&existing.missing.length){
+      warnings.add('Estimate the items already in this release before checking what fits.')
+      return false
+    }
+    if(greedy&&amount===undefined)return false
     const path=new Set(stack).add(id)
     for(const ref of needs.get(id)??[]){
       const dep=resolve(item,ref)
@@ -126,7 +141,10 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
         if(greedy)return false
       }
     }
-    if(greedy&&(amount??0)>remaining+1e-8)return false
+    if(greedy&&(amount??0)>remaining+1e-8){
+      warnings.add('Not enough capacity for '+item.title+'.')
+      return false
+    }
     remaining-=amount??0;scope.add(id)
     return true
   }
@@ -141,8 +159,13 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
     const item=byId.get(id)
     if(!item)continue
     for(const r of needs.get(id)??[])if(!scope.has(resolve(item,r)?.id??-1))warnings.add(item.title+' needs '+r)
-    if(parents.get(id)?.some(c=>scope.has(c.id)))warnings.add('Both parent and child selected — '+item.title)
+    if(parents.get(id)?.some(c=>scope.has(c.id))){
+      overlap=true
+      warnings.add('Both parent and child selected — '+item.title)
+    }
   }
   const plan={...scenario,scope:[...scope]}
-  return {plan,stats:summarize(items,plan),warnings:[...warnings],skipped:[...skipped]}
+  const added=plan.scope.filter(id=>!initial.has(id))
+  return {plan,existing,stats:summarize(items,plan),warnings:[...warnings],skipped:[...skipped],
+    alreadyIncluded,added,hasParentChoice,overlap}
 }
