@@ -78,6 +78,10 @@ export const agents:Record<string,Template> = {
 export const commonFailures = conditions.filter(f=>!['Budget exceeded','Unapproved vendor','Invalid request quantity','Missing receipt'].includes(f))
 export function choices(agent:string) { return [...commonFailures,...agents[agent].failures] }
 export type Rules = {threshold:number; receipt:number; limit:number; duration:number}
+export const ruleLabels:Record<keyof Rules,string> = {
+  threshold:'Purchase approval above ($)', receipt:'Receipt required above ($)',
+  limit:'Expense limit ($)', duration:'Maximum access days',
+}
 export const defaults:Rules = {threshold:500,receipt:50,limit:1000,duration:90}
 export const money = (amount:number) => '$'+amount.toLocaleString('en-US',{maximumFractionDigits:2})
 export function matchOption(options:string[], input:string) {

@@ -387,7 +387,13 @@ export default function App() {
       })}
     </Dialog>}
     {modal === 'help' && <Dialog title={agentPage?'Agent Scenarios quick guide':proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
-      {agentPage?<p>Choose an agent and a synthetic test role. Try a suggested message or edit the request. Submit and confirm as Employee, then switch to the assigned reviewer if required. Use Simulation controls to inject failures. Restart keeps the previous conversation in history.</p>:proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
+      {agentPage?<div className="grid gap-3">
+        <p><strong>Write your own request.</strong> In Playground, choose an agent and describe what you need in English. Use fictional data. Browser AI is optional and interprets your messages locally.</p>
+        <p><strong>Try a walkthrough.</strong> Choose a guided scenario and follow the numbered buttons. Choose Continue on my own to take over, or New request to start fresh. History lets you return to a conversation.</p>
+        <p><strong>Test a decision.</strong> Submit and confirm as Employee. If approval is required, switch to the assigned reviewer. Expand Simulation controls to test a failure or change the rules.</p>
+        <p><strong>Instant mode</strong> skips the short pause before simulated replies. It does not change model speed or business rules.</p>
+        <p>Use Scenario Builder to save a repeatable test. Evaluation Lab checks the result against your expectations. Activity log shows the checks made in your current conversation.</p>
+      </div>:proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
     </Dialog>}
   </div>
 }

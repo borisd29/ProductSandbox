@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Cpu, Workflow } from 'lucide-react'
+import { Cpu, Workflow, Settings2 } from 'lucide-react'
 import { Dialog } from '../Dialog'
 import { BrowserAIProvider, type Metrics } from './client'
 import { cachedWeights, classify, detect, minimum, models, source, type Signals } from './compat'
@@ -107,24 +107,22 @@ export function useMode(onChange:(message:string)=>void){
   const panel=<>
     <div className={'agent-mode '+(metrics?'ai-active':'')}>
       {metrics?<Cpu/>:<Workflow/>}<strong>{metrics?status:'Simulation Mode'}</strong>
-      {!metrics&&<span role="status">{status}</span>}
+      {!metrics&&<span className="mode-status" role="status">{status}</span>}
       {slow&&<span className="badge pending">Limited Performance</span>}
-      <button className="compact ml-auto" onClick={()=>open('Models and compatibility')}>Manage models</button>
+      <div className="agent-buttons mode-actions">
+      {allowed&&!loading&&!metrics&&(!dismiss||error)&&<button className="compact" disabled={removing} onClick={()=>open('Enable Browser AI')}>{action}</button>}
+      <button className="compact" onClick={()=>open('Models and compatibility')}><Settings2/>Manage models</button>
       {metrics&&<button className="compact" onClick={()=>stop()}>Switch to Simulation</button>}
+      </div>
     </div>
     {error&&<p className="warning" role="alert">{error}</p>}
     {loading&&<div className="unit-note"><progress max={1} value={progress.amount}/> {progress.text} <button className="compact" onClick={()=>stop()}>Cancel loading</button></div>}
     {slow&&!slowOk&&<div className="unit-note">Browser AI is running slowly on your device. You can continue using it or switch to Simulation Mode for faster responses.
       <button onClick={()=>accept(true)}>Continue with Browser AI</button></div>}
-    {report&&!loading&&!metrics&&(!dismiss||error)&&<section className="agent-card mode-info">
-      <p>{error?'Retry when ready, or choose the Lightweight model in Manage models.':descriptions[report.level][1]}</p>{controls}
-      <button className="guide-link" onClick={()=>open('Models and compatibility')}>{allowed?'View technical details':'View compatibility requirements'}</button>
-      {!allowed&&<button className="guide-link ml-3" onClick={()=>refresh(v=>v+1)}>Check compatibility again</button>}
-      <label className="block"><input type="checkbox" checked={remember} onChange={e=>rememberSet(e.target.checked)}/> Remember my preference on this device</label>
-    </section>}
     {(prefError||pref.blocked)&&<small>Model preferences could not be saved.</small>}
     {modal&&<Dialog title={modal} close={()=>open('')} wide>
       {modal==='Models and compatibility'?<div className="agent-stack">
+        {report&&!metrics&&<p>{descriptions[report.level][1]}</p>}
         <label>Local model<select disabled={!!metrics||loading||removing} value={index} onChange={e=>{choose(+e.target.value);update(undefined);cacheStatus('')}}>
           {models.map((m,i)=><option key={m.id} value={i}>{m.tier} — {m.name}</option>)}</select></label>
         <p>{index?'More capacity for language interpretation, higher memory pressure.':'Recommended starting model for lower memory use. May miss nuanced requests.'} Unload before switching models.</p>
@@ -141,6 +139,7 @@ export function useMode(onChange:(message:string)=>void){
         </div>
         {cacheMsg&&<small>{cacheMsg}</small>}{details}
       </div>:modal==='Enable Browser AI'?<>
+        {report&&<p>{descriptions[report.level][1]}</p>}
         <p>{model.name} — about {Math.round(model.weights/1e6)} MB of weights plus supporting files from Hugging Face and GitHub. {report?.reason}</p>
         <p>The model will be downloaded to your browser and executed locally. This may consume significant bandwidth, storage, memory and battery. Your conversations are not sent to an AI inference API.</p>
         <p>Missing assets may download again. Activation includes a short local warm-up.</p>

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Dialog } from '../Dialog'
 import { itemKey, type Workspace } from '../model'
 import { categories, categoryIds, type Category } from '../requirements'
-import { agents, choices, defaults, roles, type Role } from './world'
+import { agents, choices, defaults, roles, ruleLabels, type Role } from './world'
 import { states, type State } from './engine'
 import { builtins, testCase, validateScenario, type Scenario } from './scenarios'
 
@@ -24,7 +24,8 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
   return <section className="agent-card">
     <div className="agent-row"><h2>Scenario Builder</h2>
       <button className="primary" onClick={()=>begin(testCase(uid(),'New purchase',['Submit','Confirm'],'Completed'))}>New scenario</button></div>
-    <label>Scenario<select value={c.id} onChange={e=>select(e.target.value)}>{list.map(x=><option key={x.id} value={x.id}>{x.name} ({x.id})</option>)}</select></label>
+    <p>Save a repeatable test with a starting situation, steps and expected outcome. For a one-time request, use Playground.</p>
+    <label className="block mt-4">Scenario<select value={c.id} onChange={e=>select(e.target.value)}>{list.map(x=><option key={x.id} value={x.id}>{x.name} ({x.id})</option>)}</select></label>
     <p>{c.description}</p>
     <p>{template.name} / {c.role} / Expected outcome — {c.expected}</p>
     <p>Feature — {item?itemKey(item,data.prefix)+' '+item.title:c.feature?'Link unavailable':'Unlinked'}</p>
@@ -37,7 +38,7 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
       <button onClick={()=>begin({...c,name:c.name+' copy',id:uid()})}>Duplicate</button>
       {!builtin&&<button onClick={()=>ask(true)}>Delete</button>}
     </div>
-    <p>Launching starts a fresh request with the initial conditions. Follow the script one step at a time. Built-in tests are read-only. Duplicate one to customize it.</p>
+    <p>Launch in Playground to walk through each step. Run test checks the entire scenario automatically in Simulation Mode.{builtin?' Choose Duplicate to customize this built-in example.':''}</p>
     <ol className="script">{c.script.map((line,i)=><li key={i}>{line}</li>)}</ol>
     <details><summary>Test configuration</summary><pre>{JSON.stringify(c,null,2)}</pre></details>
     {remove&&<Dialog title="Delete scenario?" close={()=>ask(false)}>
@@ -73,7 +74,7 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
             <select value={draft.initial[k]??''} onChange={e=>change({initial:{...draft.initial,[k]:e.target.value}})}>
               <option value="">Not provided</option>{template.options[k].map(o=><option key={o}>{o}</option>)}
             </select>:<input maxLength={200} value={draft.initial[k]??''} onChange={e=>change({initial:{...draft.initial,[k]:e.target.value}})}/>}</label>)}
-          {Object.keys(defaults).map(k=><label key={k}>{k} ({k==='duration'?'days':'USD'})<input type="number" min="1" max="1000000" required value={draft.rules[k as keyof typeof defaults]||''} onChange={e=>change({rules:{...draft.rules,[k]:+e.target.value}})}/></label>)}
+          {Object.keys(defaults).map(k=><label key={k}>{ruleLabels[k as keyof typeof defaults]}<input type="number" min="1" max="1000000" required value={draft.rules[k as keyof typeof defaults]||''} onChange={e=>change({rules:{...draft.rules,[k]:+e.target.value}})}/></label>)}
         </details>
         <details><summary>Injected conditions ({draft.faults.length})</summary><div className="faults">{choices(draft.agent).map(f=><label key={f}><input type="checkbox" checked={draft.faults.includes(f)} onChange={e=>change({faults:e.target.checked?[...draft.faults,f]:draft.faults.filter(x=>x!==f)})}/> {f}</label>)}</div></details>
         <label>Steps, one message per line<textarea name="script" rows={5} required defaultValue={draft.script.join('\n')}/></label>

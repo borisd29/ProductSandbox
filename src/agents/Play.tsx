@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Download, Pencil, Send, SlidersHorizontal, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Download, Pencil, Send, UserRound } from 'lucide-react'
 import { Dialog } from '../Dialog'
-import { agents, approved, catalog, choices, company, delegate, departments, finance, money, operator, records, requester, roles, type Role } from './world'
+import { agents, approved, catalog, choices, company, delegate, departments, finance, money, operator, records, requester, roles, ruleLabels, type Role } from './world'
 import { examine, terminal, type Event, type Session } from './engine'
 import { download } from './storage'
 
@@ -21,7 +21,6 @@ export function Activity({session:s}:{session:Session}){
 export function Controls({session:s,act}:{session:Session;act:(event:Event)=>void}){
   const t=agents[s.agent]
   return <section className="agent-card">
-    <h2><SlidersHorizontal/>Simulation controls</h2>
     <small>Test conditions apply to the next interaction. Policy changes require fresh confirmation.</small>
     <div className="faults">{choices(s.agent).map(f=><label key={f}><input type="checkbox" checked={s.faults.includes(f)} onChange={e=>act({faults:e.target.checked?[...s.faults,f]:s.faults.filter(x=>x!==f)})}/> {f}</label>)}</div>
     <button className="compact" disabled={!s.faults.length} onClick={()=>act({faults:[]})}>Clear conditions</button>
@@ -32,7 +31,7 @@ export function Controls({session:s,act}:{session:Session;act:(event:Event)=>voi
         for(const [k,v] of new FormData(e.currentTarget)) rules[k as keyof typeof rules]=Number(v)
         act({rules})
       }}>
-        {Object.entries(s.rules).map(([k,v])=><label key={k}>{{threshold:'Purchase approval above ($)',receipt:'Receipt required above ($)',limit:'Expense limit ($)',duration:'Maximum access days'}[k]}
+        {Object.entries(s.rules).map(([k,v])=><label key={k}>{ruleLabels[k as keyof typeof s.rules]}
           <input required type="number" min="1" max="1000000" name={k} defaultValue={v}/></label>)}
         <button className="compact">Apply policy</button>
       </form>
@@ -51,7 +50,28 @@ export function Controls({session:s,act}:{session:Session;act:(event:Event)=>voi
   </section>
 }
 
-export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:Event)=>void;send:(text:string)=>void;busy:boolean;stop:()=>void}){
+export function EditForm({session:s,act,dialog,close}:{
+  session:Session; act:(event:Event)=>void; dialog:string; close:()=>void
+}){
+  const t=agents[s.agent]
+  return <Dialog title={dialog} close={close}><form onSubmit={e=>{
+      e.preventDefault()
+      const fields=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
+      if(dialog==='Edit request') act({edit:fields})
+      else act({text:dialog+': '+fields.note})
+      close()
+    }}>
+      {dialog==='Edit request'?Object.entries(t.fields).map(([key,title])=><label key={key}>{title}
+        {t.options[key]?<select name={key} defaultValue={s.fields[key]??''}><option value="">Choose…</option>{t.options[key].map(o=><option key={o}>{o}</option>)}</select>:
+          <input name={key} defaultValue={s.fields[key]} maxLength={240}/>}</label>):<label>Reason or question<input required pattern=".*\S.*" name="note" maxLength={240}/></label>}
+      <footer><button type="button" onClick={close}>Cancel</button><button className="primary">{dialog==='Edit request'?'Save details':dialog}</button></footer>
+    </form></Dialog>
+}
+
+export function Play({session:s,act,send,busy,stop,rolePicker,restart,guiding}:{
+  session:Session; act:(event:Event)=>void; send:(text:string)=>void; busy:boolean
+  stop:()=>void; rolePicker:ReactNode; restart:()=>void; guiding:boolean
+}){
   const [draft,setDraft]=useState('')
   const [dialog,open]=useState('')
   const feed=useRef<HTMLDivElement>(null)
@@ -60,6 +80,8 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
   const info=examine(s)
   const reviewer=s.state==='Awaiting approval' && s.role===info.approval
   const support=s.state==='Escalated'&&s.role===operator
+  const nextRole=s.state==='Awaiting approval'?info.approval:s.state==='Escalated'?operator:'Employee'
+  const switchRole=!terminal(s)&&nextRole&&nextRole!==s.role
   const actions:string[]=[]
   if(!terminal(s)){
     if(reviewer) {
@@ -75,37 +97,44 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         if(info.pending) actions.push(...(t.options[info.pending]??[]))
         else actions.push('Submit')
       }
-      if(s.agent==='procurement') actions.push('How much will that cost?','Cheaper option')
-      actions.push('Cancel')
     }
     if(!support) actions.push('Human help')
   }
-  actions.push('Status','Policy')
+  const extras=['Status','Policy']
+  if(!terminal(s)&&s.role==='Employee'&&s.state!=='Escalated'){
+    if(s.agent==='procurement')extras.push('How much will that cost?','Cheaper option')
+    extras.push('Cancel')
+  }
   const close=()=>open('')
   return <div className="agent-columns">
     <div className="agent-stack">
       <section className="agent-card">
-        <div className="agent-row"><h2>{t.name} Agent</h2><span className="badge">{s.state}</span></div>
+        <div className="agent-row"><div><h2>{t.name} Agent</h2><span className={'badge mt-1 '+(s.state==='Completed'?'':'pending')}>{s.state==='Idle'?'Ready to start':s.state}</span></div>
+          {guiding?<strong>Acting as {s.role}</strong>:<fieldset disabled={busy} className="role-picker">{rolePicker}</fieldset>}
+        </div>
         <div className="agent-feed" ref={feed} role="log" aria-label="Conversation">
           {s.messages.map((m,i)=><div key={i} className={m.source==='User'?'outgoing':m.source==='System notification'?'notice':''}>
             <small>{m.source==='User'?m.role:m.source}{m.model?' / '+m.model:''}</small>{m.text}
           </div>)}
         </div>
-        <div className="agent-buttons">{actions.map(a=><button key={a} disabled={busy} className="compact" onClick={()=>send(a)}>{a}</button>)}
+        {!guiding&&<div className="agent-buttons">
+          {switchRole&&<button className="primary compact" disabled={busy} onClick={()=>act({role:nextRole})}>Switch to {nextRole}</button>}
+          {actions.map(a=><button key={a} disabled={busy} className={'compact '+(['Approve','Confirm','Submit','Retry','Resolve'].includes(a)?'primary':'')} onClick={()=>send(a)}>{a}</button>)}
           {(reviewer||support)&&['Reject','Request information','Return for revision'].map(a=><button key={a} className="compact" disabled={busy} onClick={()=>open(a)}>{a}</button>)}
-        </div>
+          <button className="guide-link" disabled={busy} onClick={()=>open('More actions')}>More actions</button>
+        </div>}
         <form className="compose" onSubmit={e=>{e.preventDefault();if(!busy&&draft.trim()){send(draft.trim());setDraft('')}}}>
-          <input aria-label="Message" value={draft} maxLength={700} onChange={e=>setDraft(e.target.value)} placeholder="Describe a synthetic request…"/>
+          <input aria-label="Message" value={draft} maxLength={700} onChange={e=>setDraft(e.target.value)} placeholder={info.pending&&!terminal(s)?'Enter '+t.fields[info.pending].toLowerCase()+'…':'Write a message…'}/>
           {busy?<button type="button" onClick={stop}>Stop</button>:<button className="primary" disabled={!draft.trim()}><Send/>Send</button>}
         </form>
-        <small aria-live="polite">{busy?'Processing…':s.log.length?'Last operation — '+[...s.log].reverse().find(e=>e.operation!=='transition')?.operation+'()':'Only use fictional information.'}</small>
+        <small aria-live="polite">{busy?'Processing…':guiding?'Sending your own message or editing details ends the walkthrough.':terminal(s)?'This request is closed. Choose New request to start another.':'Only use fictional information. Review your details before confirming.'}</small>
       </section>
       <details className="agent-card"><summary>Inspect activity ({s.log.length})</summary><Activity session={s}/></details>
     </div>
     <div className="agent-stack">
       <section className="agent-card">
-        <div className="agent-row"><h2>{s.id}</h2><button className="compact" disabled={busy||terminal(s)||!!s.done.length} onClick={()=>open('Edit request')}><Pencil/>Edit details</button></div>
-        <small>Requested by {requester}</small>
+        <div className="agent-row"><h2>Request details</h2><button className="compact" disabled={busy||terminal(s)||!!s.done.length} onClick={()=>open('Edit request')}><Pencil/>Edit details</button></div>
+        <small>{s.id} requested by {requester}</small>
         <dl>{Object.entries(t.fields).map(([k,v])=><div key={k}><dt>{v}</dt><dd>{s.fields[k]||'Needed'}</dd></div>)}
           {info.product&&<div><dt>Vendor</dt><dd>{info.product.vendor}</dd></div>}
           {info.total!==undefined&&<div><dt>Requested amount</dt><dd>{money(info.total)}</dd></div>}
@@ -127,20 +156,15 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         <p>Pending at transfer — {s.handoff.pending.join(', ')}</p>
         <p>Review details and active conditions. Correct the request or ask for more information before returning it to the agent.</p>
       </section>}
-      <fieldset disabled={busy}><Controls session={s} act={act}/></fieldset>
+      <details className="play-settings" open={!!s.faults.length}><summary>Simulation controls</summary>
+        <fieldset disabled={busy}><Controls session={s} act={act}/></fieldset>
+      </details>
     </div>
-    {dialog&&<Dialog title={dialog} close={close}><form onSubmit={e=>{
-      e.preventDefault()
-      const fields=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
-      if(dialog==='Edit request') act({edit:fields})
-      else act({text:dialog+': '+fields.note})
-      close()
-    }}>
-      {dialog==='Edit request'?Object.entries(t.fields).map(([key,title])=><label key={key}>{title}
-        {t.options[key]?<select name={key} defaultValue={s.fields[key]??''}><option value="">Choose…</option>{t.options[key].map(o=><option key={o}>{o}</option>)}</select>:
-          <input name={key} defaultValue={s.fields[key]} maxLength={240}/>}</label>):<label>Reason or question<input required pattern=".*\S.*" name="note" maxLength={240}/></label>}
-      <footer><button type="button" onClick={close}>Cancel</button><button className="primary">{dialog==='Edit request'?'Save details':dialog}</button></footer>
-    </form></Dialog>}
+    {dialog==='More actions'?<Dialog title={dialog} close={close}>
+      <div className="agent-buttons">{extras.map(a=><button key={a} onClick={()=>{close();send(a)}}>{a}</button>)}</div>
+      <p className="mt-4">Restart keeps your current rules and saves this conversation in History.</p>
+      <button className="mt-3" onClick={restart}>Restart</button>
+    </Dialog>:dialog&&<EditForm session={s} act={act} dialog={dialog} close={close}/>}
   </div>
 }
 export const roleOptions=roles.map(r=><option key={r}>{r}</option>)
