@@ -24,6 +24,15 @@ const db=new Promise<IDBDatabase>((resolve,reject)=>{
   req.onsuccess=()=>resolve(req.result)
   req.onerror=()=>reject(req.error)
 })
+// A reload can interrupt an ordinary edit before IndexedDB commits it.
+// Only journal pending edits for this tab, never an uncommitted import.
+const journal=(project:string)=>'productsandbox.pending.'+project
+const pending=new Map<string,{version:number;time:number;workspace:Workspace}>()
+window.addEventListener('pagehide',()=>{
+  for(const [project,record] of pending){
+    try{sessionStorage.setItem(journal(project),JSON.stringify(record))}catch{/* tab storage may be full */}
+  }
+})
 export async function savedWorkspace(project:string):Promise<Workspace|undefined>{
   const store=(await db).transaction('projects').objectStore('projects')
   const record=await new Promise<any>((resolve,reject)=>{
@@ -31,6 +40,15 @@ export async function savedWorkspace(project:string):Promise<Workspace|undefined
     req.onsuccess=()=>resolve(req.result)
     req.onerror=()=>reject(req.error)
   })
+  const raw=sessionStorage.getItem(journal(project))
+  if(raw){
+    if(JSON.parse(raw).time>(record?.time??0)){
+      const restored=fromBackup(raw)
+      await persist(project,restored)
+      return restored
+    }
+    sessionStorage.removeItem(journal(project))
+  }
   if(record)return fromBackup(JSON.stringify(record))
   const old=project==='main'&&localStorage.getItem('productsandbox.scopeshift.v1')
   if(old){
@@ -39,13 +57,19 @@ export async function savedWorkspace(project:string):Promise<Workspace|undefined
     return checked(legacy)
   }
 }
-export async function persist(project:string,data:Workspace){
+export async function persist(project:string,data:Workspace,edit=false){
   checked(data)
+  const record={version:1,workspace:data,time:Date.now()}
+  if(edit)pending.set(project,record)
   const connection=await db
   return new Promise<void>((resolve,reject)=>{
     const tx=connection.transaction('projects','readwrite')
-    tx.oncomplete=()=>resolve()
+    tx.oncomplete=()=>{
+      if(pending.get(project)===record)pending.delete(project)
+      try{sessionStorage.removeItem(journal(project))}catch{/* optional */}
+      resolve()
+    }
     tx.onabort=()=>reject(Error('Storage failed. Check free browser space and try again.'))
-    tx.objectStore('projects').put({version:1,workspace:data},project)
+    tx.objectStore('projects').put(record,project)
   })
 }

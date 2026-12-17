@@ -25,6 +25,7 @@ function saveExample(file:string){
 export function Importer({data,commit,go,start}:Props&{start?:number}){
   const [step,move]=useState(0),[mode,select]=useState(start===1?'Manual entry':start===2?'Paste table':'File')
   const [manualRows,setManual]=useState<Grid>([blank()]),[more,expand]=useState(false),[paste,type]=useState('')
+  const [titlesOnly,plain]=useState(false)
   const [file,setFile]=useState<File>(),[book,show]=useState<Book>(),[name,setName]=useState('')
   const [error,warn]=useState(''),[busy,wait]=useState(''),[sample,demo]=useState('jira.csv')
   const worker=useRef<Worker|null>(null)
@@ -36,9 +37,10 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
   const [strategy,choose]=useState(strategies[0]),[choices,decide]=useState<Values>({}),[confirmed,trust]=useState(false)
   const [changes,correct]=useState<Record<number,string[]>>({}),[editing,edit]=useState<number>()
   const [page,turn]=useState(0),[only,setOnly]=useState(false),[templateName,rename]=useState('')
+  const [valuesPage,valuesTurn]=useState(0)
   const [batch]=useState(uid),[date]=useState(()=>new Date().toISOString())
   const [report,setReport]=useState<Result[]>()
-  function jump(n:number){move(n);warn('');turn(0);setOnly(false);window.scrollTo(0,0)}
+  function jump(n:number){move(n);warn('');turn(0);valuesTurn(0);setOnly(false);window.scrollTo(0,0)}
   function set(p:Partial<Settings>){configure({...settings,...p})}
   const sheet=book?.sheets.find(sh=>sh.name===settings.sheet)??book?.sheets[0]
   const headers=useMemo(()=>{
@@ -94,12 +96,16 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
     try{
       setFile(undefined)
       if(mode==='Manual entry')analyze({sheets:[{name:'Manual',rows:[[...manual,...extra],...manualRows]}],encoding:'Unicode',delimiter:''},'Manual entry','Manual')
-      else analyze(csv(paste,paste.includes('\t')?'\t':''),'Pasted table','')
+      else if(titlesOnly){
+        const titles=paste.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
+        if(titles.length>5000)throw Error('Use up to 5,000 titles per import.')
+        analyze({sheets:[{name:'List',rows:[['Title'],...titles.map(t=>[t])]}],encoding:'Unicode',delimiter:''},'Pasted titles','Manual')
+      }else analyze(csv(paste,paste.includes('\t')?'\t':''),'Pasted table','')
     }catch(e){warn(String(e))}
   }
   function identify(next:Settings){
     const match=templateMatch(headers,templates,next)
-    resetMappings(headers,rows,{...next,values:{},ignore:[]},match?.score===1&&!!next.instance?match.t:undefined)
+    resetMappings(headers,rows,{...next,values:{},ignore:[]},match?.score>=0.75&&!!next.instance?match.t:undefined)
   }
   const opts:Options={headers,fields,rows,settings,batch,date,strategy,choices,confirmed}
   const results=useMemo(()=>step===6?report??[]:ready&&step>=1?plan(data,opts):[],
@@ -149,7 +155,11 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
           <div className="lab-grid">{[...manual,...(more?extra:[])].map((k,j)=><label key={k}>{k}{k==='Priority'?<select value={row[j]} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}><option value="">Unassigned</option>{priorities.slice(0,-1).map(p=><option key={p}>{p}</option>)}</select>:
           <input value={row[j]} maxLength={k==='Title'?500:5000} onChange={e=>setManual(manualRows.map((r,i)=>n===i?r.map((x,a)=>a===j?e.target.value:x):r))}/>}</label>)}</div></div>)}
         <div className="lab-row"><button onClick={()=>setManual([...manualRows,blank()])}><Plus/>Add another item</button><button onClick={()=>expand(!more)}>{more?'Hide':'Show'} additional fields</button></div>
-      </>:<label>Paste rows with a header line from a spreadsheet, or paste CSV<textarea maxLength={2000000} rows={8} placeholder={'Title\tStory points\tBusiness value\nImprove onboarding\t5\t80'} value={paste} onChange={e=>type(e.target.value)}/></label>}
+      </>:<>
+        <label><input type="checkbox" checked={titlesOnly} onChange={e=>plain(e.target.checked)}/> One title per line, without a header</label>
+        <label>{titlesOnly?'Paste or type your list of work items':'Paste rows with a header line from a spreadsheet, or paste CSV'}
+          <textarea maxLength={2000000} rows={8} placeholder={titlesOnly?'Improve onboarding\nFix export errors':'Title\tStory points\tBusiness value\nImprove onboarding\t5\t80'} value={paste} onChange={e=>type(e.target.value)}/></label>
+      </>}
       {mode!=='File'&&<button className="primary" onClick={selectSource} disabled={mode==='Paste table'?!paste.trim():!manualRows.some(r=>r.some(Boolean))}>Review items <ArrowRight/></button>}
       <details><summary>How to export your backlog from Jira</summary>
         <p>Open issue search or a saved filter. Select the items, narrow the list by project and check the results. In advanced search, replace ABC with your project key.</p>
@@ -161,7 +171,9 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
         <label>Synthetic samples<select value={sample} onChange={e=>demo(e.target.value)}>{Object.keys(examples).slice(0,-1).map(f=><option key={f}>{f}</option>)}</select></label><button onClick={()=>saveExample(sample)}>Download sample</button></div>
     </section>}
     {step===1&&book&&<section>
-      <h2>{name}</h2><p>{rows.length} data rows and {headers.length} columns. Likely source — {settings.system}. {book.encoding} {book.delimiter&&'/ '+delimiters[book.delimiter]}</p>
+      <h2>{name}</h2><p>{rows.filter(r=>r.some(x=>x.trim())).length} nonempty rows and {headers.length} columns. Likely source — {settings.system}. {book.encoding} {book.delimiter&&'/ '+delimiters[book.delimiter]}</p>
+      {book.encoding==='windows-1252'&&<p className="caution">Check the text in the preview. If Cyrillic looks incorrect, choose Windows-1251.</p>}
+      {fields.includes('effort')&&!settings.values.effortUnit&&rows.some(r=>r[fields.indexOf('effort')])&&<p className="caution">Effort has no confirmed unit. Choose Map values and units to use person-months for RICE.</p>}
       <div className="lab-row">
         {book.encoding==='XLSX'&&<label>Worksheet<select value={settings.sheet} onChange={e=>analyze(book,name,'',e.target.value)}>{book.sheets.map(sh=><option key={sh.name}>{sh.name}</option>)}</select></label>}
         <label>Header row<input type="number" min={1} max={sheet?.rows.length} value={settings.header+1} onChange={e=>analyze(book,name,'',settings.sheet,Math.max(0,+e.target.value-1))}/></label>
@@ -217,7 +229,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
       </div>
       <p>Remaining estimate takes precedence over original. One day is 8 hours. Exclusions apply to mapped status and issue type.</p>
       <div className="sheet"><table><thead><tr><th>Field</th><th>Source</th><th>Use this value</th><th>Include</th></tr></thead><tbody>
-        {mappings.map(({k,v,id})=>{
+        {mappings.slice(valuesPage*50,valuesPage*50+50).map(({k,v,id})=>{
           const val=settings.values[id]??defaultValue(k,v),token=valueKey(k,val)
           const options=k==='priority'?priorities:k==='moscow'?groups:undefined
           const update=(x:string)=>set({values:{...settings.values,[id]:x}})
@@ -226,6 +238,7 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
             <td>{['status','type'].includes(k)&&<input aria-label={'Include '+v} type="checkbox" checked={!settings.ignore.includes(token)} onChange={e=>set({ignore:e.target.checked?settings.ignore.filter(x=>x!==token):[...settings.ignore,token]})}/>}</td></tr>
         })}
       </tbody></table></div>
+      {mappings.length>50&&<div className="lab-row"><button disabled={!valuesPage} onClick={()=>valuesTurn(valuesPage-1)}>Previous values</button>{valuesPage+1} / {Math.ceil(mappings.length/50)}<button disabled={(valuesPage+1)*50>=mappings.length} onClick={()=>valuesTurn(valuesPage+1)}>Next values</button></div>}
     </section>}
     {(step===4||step===5)&&<section>
       <h2>{step===4?'Check data quality':'Review changes before import'}</h2>
@@ -249,7 +262,9 @@ export function Importer({data,commit,go,start}:Props&{start?:number}){
             {r.info.map(x=><small key={x}>{x}</small>)}
           </details>
         </td><td><button className="guide-link" onClick={()=>edit(r.n)}>Correct row</button>
-          <select aria-label={'Decision row '+(r.n+1)} value={choices[r.n]??''} onChange={e=>decide({...choices,[r.n]:e.target.value})}><option value="">By strategy</option><option value="accept">Accept row</option><option value="skip">Exclude</option></select></td>
+          <select aria-label={'Decision row '+(r.n+1)} value={choices[r.n]??''} onChange={e=>decide({...choices,[r.n]:e.target.value})}><option value="">By strategy</option>
+            {r.candidate&&<option value="link">Match existing item #{r.candidate.id}</option>}
+            <option value="accept">{r.before&&!r.candidate?'Accept update':'Add as new'}</option><option value="skip">Exclude</option></select></td>
       </tr>)}</tbody></table></div>
       {filtered.length>40&&<div className="lab-row"><button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>{page+1} / {Math.ceil(filtered.length/40)}<button disabled={(page+1)*40>=filtered.length} onClick={()=>turn(page+1)}>Next</button></div>}
       {step===5&&<button className="guide-link" onClick={()=>jump(2)}>Review field and value mappings</button>}

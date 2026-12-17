@@ -93,3 +93,58 @@ test('undo restores changes and protects later edits and release selections',()=
 test('navigation and dependencies exclude obsolete modules',()=>{
   assert.doesNotMatch(readFileSync('src/App.tsx','utf8')+readFileSync('package.json','utf8'),/Agent Scenarios|web-llm|PolicyPatch|RoleView|Decision Log/)
 })
+test('unkeyed manual imports require a decision and can be linked without duplication',()=>{
+  const o=options([['Title','Business value'],['Manual request','71']])
+  o.settings.system='Manual'
+  const w=save(o)
+  assert.throws(()=>save(o,w))
+  o.choices[0]='link'
+  const next=save(o,w)
+  assert.equal(next.items.length,w.items.length)
+  assert.equal(next.batches?.[0].updated,0)
+})
+test('minute decimal estimates, confidence scales and fractional points remain distinct',()=>{
+  const o=options([['Title','Story Points','Confidence','Remaining estimate'],['Feature','2,5','0,9','3600']])
+  o.settings.unit='Seconds'
+  o.settings.confidence='Fraction'
+  const i=save(o).items[0]
+  assert.equal(i.hours,1)
+  assert.equal(i.points,2.5)
+  assert.equal(get(i,'confidence'),'90')
+})
+test('templates never infer numeric Jira IDs from samples',()=>{
+  const o=options([['Summary','customfield_10016'],['Test','3']])
+  const t={name:'Trial',id:'1',fields:['title','points'],headers:fingerprint(o.headers),settings:o.settings}
+  assert.equal(suggest(o.headers,o.rows)[1].field,'')
+  assert.equal(suggest(o.headers,o.rows,t)[1].field,'points')
+})
+test('unknown dates and conflicting mappings fail before persistence',()=>{
+  assert.throws(()=>save(options([['Title','Due date'],['Trial','2026-02-31']])))
+  assert.throws(()=>save(options([['Title','Story points','Points'],['Trial','2','3']])))
+})
+test('updated acceptance criteria replace only untouched examples and leave edited ones unverified',()=>{
+  const o=options()
+  const w=save(o)
+  const update=options()
+  update.rows=update.rows.map(r=>[...r])
+  update.rows[0][8]='Given one When two Then three'
+  const first=save(update,w)
+  assert.equal(first.items[0].spec?.criteria.length,1)
+  assert.equal(first.items[0].spec?.criteria[0].then,'three')
+  w.items[0].spec!.criteria[0].then='Local acceptance decision'
+  const second=save(update,w)
+  assert.equal(second.items[0].spec?.criteria[0].then,'Local acceptance decision')
+  assert.equal(second.items[0].spec?.criteria[1].verified,false)
+})
+test('XLSX handles sheet selection, shared strings, cached values, sparse rows and date serials',async()=>{
+  const {unzipSync,zipSync,strToU8,strFromU8}=await import('fflate')
+  const files=unzipSync(excel([['First']]))
+  const add=(name:string,tag:string,xml:string)=>files[name]=strToU8(strFromU8(files[name]).replace('</'+tag+'>',xml+'</'+tag+'>'))
+  add('xl/workbook.xml','sheets','<sheet name="Second" sheetId="2" r:id="rId2"/>')
+  add('xl/_rels/workbook.xml.rels','Relationships','<Relationship Id="rId2" Target="worksheets/sheet2.xml"/>')
+  files['xl/styles.xml']=strToU8('<styleSheet><cellXfs><xf numFmtId="14"/></cellXfs></styleSheet>')
+  files['xl/sharedStrings.xml']=strToU8('<sst><si><t>Тест</t></si></sst>')
+  files['xl/worksheets/sheet2.xml']=strToU8('<worksheet><sheetData><row r="2"><c r="A2" t="s"><v>0</v></c><c r="C2" s="0"><v>45292</v></c><c r="D2"><f>2+2</f><v>4</v></c><c r="E2"><f>2+2</f></c></row></sheetData></worksheet>')
+  const book=read(zipSync(files),true)
+  assert.deepEqual(book.sheets[1],{name:'Second',rows:[[],['Тест','','2024-01-01','4','']]})
+})

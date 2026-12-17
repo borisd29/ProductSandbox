@@ -96,6 +96,7 @@ export function readiness(rows:Rating[]){
 export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boolean,leavesOnly:boolean){
   const {parents,needs,resolve}=relationIndex(items)
   const scope=new Set(scenario.scope), warnings=new Set<string>()
+  const initial=new Set(scenario.scope)
   const byId=new Map(items.map(i=>[i.id,i]))
   const candidate=new Set([...scope,...ids])
   const existing=summarize(items,scenario)
@@ -105,6 +106,10 @@ export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boole
     if(scope.has(id))return true
     const item=byId.get(id)
     if(!item||stack.has(id)){warnings.add('Missing or circular dependency.');return false}
+    if(stack.size>500){warnings.add('Dependency chain too deep. Review it manually.');return false}
+    if(greedy&&leavesOnly&&['parent','epic'].some(k=>initial.has(resolve(item,get(item,k))?.id??-1))){
+      warnings.add('Parent already included for '+item.title);return false
+    }
     const children=parents.get(id)??[]
     if(children.some(c=>candidate.has(c.id)||scope.has(c.id))){
       if(leavesOnly){warnings.add(item.title+' omitted to avoid counting parent and child.');return false}

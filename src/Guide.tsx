@@ -84,7 +84,7 @@ function Coverage({ items, scenario, prefix }: Plan) {
   const stats = summarize(items, scenario)
   const total = backlogValue(items)
   const remaining = items.filter(i => !scenario.scope.includes(i.id)).sort((a,b) => (b.value??-1) - (a.value??-1))
-  const fits = remaining.find(item => (estimate(item, scenario.unit) ?? Infinity) <= stats.remaining)
+  const fits = remaining.find(item => item.value!==undefined&&(estimate(item, scenario.unit) ?? Infinity) <= stats.remaining)
   return <>
     <div className="guide-example">
       <strong>{scenario.name} includes {valueShare(stats.value, total)} of the backlog’s estimated business value.</strong>

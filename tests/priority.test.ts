@@ -66,3 +66,9 @@ test('release preview adds blockers within capacity, rejects unknown units and k
   assert.deepEqual(release(data.items,plan,[1,2],false,true).plan.scope,[2])
   assert.deepEqual(plan.scope,[])
 })
+test('fractional story points are counted without rounding to whole tasks',()=>{
+  const plan={...demo.scenarios[0],scope:[]}
+  const result=release([{...feature,points:2.5}],plan,[feature.id],false,true)
+  assert.equal(result.stats.effort,2.5)
+  assert.equal(result.stats.remaining,37.5)
+})

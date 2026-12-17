@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
-import { Box, BookOpen, Calculator, Check, ChevronDown, ChevronRight, CircleCheck,
+import { useEffect, useState, type FormEvent } from 'react'
+import { Box, Calculator, Check, ChevronDown, ChevronRight, CircleCheck,
   CircleHelp, FileCheck2, GitCompare, Layers, ListChecks, Menu, Pencil,
-  Plus, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert,
-  Users, Workflow, Gem, ListFilter, LockKeyhole, PanelLeft, Hash } from 'lucide-react'
+  Plus, RotateCcw, Search, SlidersHorizontal, Trash2, TriangleAlert,
+  Gem, ListFilter, PanelLeft, Hash } from 'lucide-react'
 import { backlogValue, valueShare, itemKey, uniqueKeys, nextItemId } from './model'
-import { capacityStatus, effortDifference, effortLabel, estimate, formatEffort, inputLimits, restoreWorkspace,
+import { capacityStatus, effortDifference, effortLabel, estimate, formatEffort, inputLimits,
   timeInHours, units, valuePoints, demo, formatUsage, priorities, removeItem, summarize, withCapacity,
   type Unit, type Item, type Scenario } from './model'
 import { CapacityFields } from './CapacityFields'
@@ -41,7 +41,7 @@ const destinations=[
   ['Smart Import',Upload],['Import History',History],['Mapping Templates',TableProperties],
 ] as const
 export default function App(){
-  const [project,set]=useState('main')
+  const [project,set]=useState(()=>{try{return localStorage.getItem('productsandbox.project')==='demo'?'demo':'main'}catch{return 'main'}})
   const [initial,show]=useState<Workspace>()
   const [error,warn]=useState('')
   useEffect(()=>{
@@ -51,11 +51,16 @@ export default function App(){
     }).catch(()=>warn('Cannot open this project. Check browser storage and reload. Your existing records have not been overwritten.'))
   },[project])
   if(!initial)return <main><p>{error||'Opening local workspace…'}</p></main>
-  return <Project project={project} initial={initial} switchProject={()=>{show(undefined);set(project==='main'?'demo':'main')}}/>
+  return <Project project={project} initial={initial} switchProject={()=>{
+    const next=project==='main'?'demo':'main'
+    try{localStorage.setItem('productsandbox.project',next)}catch{/* session only */}
+    show(undefined);set(next)
+  }}/>
 }
 function Project({initial,project,switchProject}:{initial:Workspace;project:string;switchProject:()=>void}){
   const [data,store]=useState(initial)
   const [failed,setFailed]=useState(false)
+  const [saving,pending]=useState(0)
   const [page,setPage]=useState<Screen>('Overview')
   const [version,bump]=useState(0)
   async function commit(w:Workspace){
@@ -63,8 +68,8 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
     store(w);setFailed(false)
   }
   function setData(w:Workspace){
-    store(w)
-    void persist(project,w).then(()=>setFailed(false)).catch(()=>setFailed(true))
+    store(w);pending(n=>n+1)
+    void persist(project,w,true).then(()=>setFailed(false)).catch(()=>setFailed(true)).finally(()=>pending(n=>n-1))
   }
   const [modal, show] = useState<Modal>()
   const [topic, setTopic] = useState<Topic>()
@@ -194,7 +199,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         <button className="icon mobile" aria-label="Open menu" onClick={() => setMenu(true)}><Menu/></button>
         <span className="breadcrumb">Workspace <ChevronRight size={14}/></span><strong>{page}</strong>
         <div className="ml-auto flex items-center gap-2 text-xs">
-          {saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
+          {saving?'Saving…':saved ? <><CircleCheck size={16} color="#078360"/>Saved locally</> : <><TriangleAlert/>Unsaved changes</>}
         </div>
       </header>
       <main>
@@ -373,7 +378,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
       <p>This will replace this project’s backlog, requirements, import history and release scenarios with the original demo. This action cannot be undone.</p>
-      {actions('Reset demo data', () => {setData({...data,...demo, prefix:undefined, batches:[], items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
+      {actions('Reset demo data', () => {setData(project==='demo'?{...priorityDemo(),templates:data.templates,preferences:data.preferences}:{...data,...demo, prefix:undefined, batches:[], items:initializeItems(demo.items)});go('Overview'); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>
       <p className="mb-3">Differences are relative to {scenario.name}. Effort differences appear only for fully estimated plans using the same unit.</p>

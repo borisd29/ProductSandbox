@@ -15,6 +15,7 @@ export type Batch={
 export type Criterion={id:string;name:string;description:string;weight:number;min:number;max:number;cost:boolean}
 export type Model={id:string;name:string;criteria:Criterion[]}
 export type Preferences={
+  framework?:'RICE'|'ICE'|'WSJF'|'MoSCoW'|'Value vs Effort'|'Weighted'
   period:string; ricePoints:boolean; wsjfPoints:boolean; iceMax:number; wsjfScale:string
   valueCut:number; effortCut:number; mustLimit:number; models:Model[]; model:string
 }

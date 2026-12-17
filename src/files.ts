@@ -10,7 +10,7 @@ function limit(rows:Grid){
   return rows
 }
 export function csv(text:string,delimiter=''){
-  const result=Papa.parse<string[]>(text.replace(/^\uFEFF/,''),{delimiter,delimitersToGuess:[',',';','\t'],preview:5002})
+  const result=Papa.parse<string[]>(text.replace(/^\uFEFF/,''),{delimiter,delimitersToGuess:[',',';','\t'],preview:5003})
   const error=result.errors.find(e=>e.type!=='Delimiter')
   if(error)throw Error(error.message+' near row '+((error.row??0)+1))
   const rows=result.data

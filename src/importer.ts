@@ -6,7 +6,7 @@ import type {Grid} from './files.ts'
 
 export const strategies=['Add and update','Add new only','Update existing only','Review individually']
 export type Options={headers:string[];fields:string[];settings:Settings;rows:Grid;strategy:string;choices:Values;batch:string;date:string;confirmed:boolean}
-export type Result={n:number;item:Item;before?:Item;status:string;errors:string[];warnings:string[];info:string[];conflicts:string[];diff:string[];excluded:boolean}
+export type Result={n:number;item:Item;before?:Item;candidate?:Item;status:string;errors:string[];warnings:string[];info:string[];conflicts:string[];diff:string[];excluded:boolean}
 const keyOf=(i:Item,k:string)=>get(i,k).toUpperCase()
 export const valueKey=(k:string,v:string)=>JSON.stringify([k,v])
 export const fieldKey=(f:string,h:string,index:number)=>f==='custom'?'custom '+(index+1)+' '+h:f
@@ -64,11 +64,15 @@ function normalize(v:Values,s:Settings,errors:string[],warnings:string[]){
     else warnings.push('Effort unit unknown. Confirm person-months to use RICE.')
   }
 }
+function criterionParts(source:string){
+  const parts=source.match(/^Given\s+([\s\S]+?)\s+When\s+([\s\S]+?)\s+Then\s+([\s\S]+)$/i)
+  return {given:parts?.[1]??'',when:parts?.[2]??'',then:parts?.[3]??source}
+}
 function attachCriteria(i:Item,old:string,source:string){
   const spec=i.spec??blankRequirements()
-  const existing=spec.criteria.filter(c=>c.id!=='import-'+i.id||c.verified||c.then!==old||c.given||c.when)
-  const parts=source.match(/^Given\s+([\s\S]+?)\s+When\s+([\s\S]+?)\s+Then\s+([\s\S]+)$/i)
-  const entry={id:'import-'+i.id,given:parts?.[1]??'',when:parts?.[2]??'',then:parts?.[3]??source,verified:false}
+  const previous=criterionParts(old)
+  const existing=spec.criteria.filter(c=>c.id!=='import-'+i.id||c.verified||c.then!==previous.then||c.given!==previous.given||c.when!==previous.when)
+  const entry={id:'import-'+i.id,...criterionParts(source),verified:false}
   return {...i,spec:{...spec,criteria:[...existing.map(c=>c.id===entry.id?{...c,id:c.id+'-'+crypto.randomUUID()}:c),entry]}}
 }
 export function plan(data:Workspace,o:Options){
@@ -79,6 +83,11 @@ export function plan(data:Workspace,o:Options){
   const indexes=ids.map(k=>new Map(pool.filter(i=>get(i,k)).map(i=>[keyOf(i,k),i])))
   const seen=new Set<string>(),used=new Set(data.items.map(i=>itemKey(i,data.prefix).toUpperCase()))
   const titles=new Set(data.items.map(i=>i.title.trim().toLowerCase()))
+  const unkeyed=new Map<string,Item[]>()
+  for(const item of pool)if(ids.every(k=>!get(item,k))){
+    const title=item.title.trim().toLowerCase()
+    unkeyed.set(title,[...unkeyed.get(title)??[],item])
+  }
   let next=data.nextId
   const rows=o.rows.map((row,n):Result=>{
     const {values:v,raw,columns}=mappedValues(row,o)
@@ -88,7 +97,9 @@ export function plan(data:Workspace,o:Options){
     if(!Object.keys(raw).length){excluded=true;info.push('Empty record.')}
     normalize(v,s,errors,warnings)
     const matches=ids.map((k,j)=>indexes[j].get(v[k]?.toUpperCase())).filter((i):i is Item=>!!i)
-    let before:Item|undefined=matches[0]
+    const similar=unkeyed.get(v.title?.toLowerCase())
+    const candidate=ids.every(k=>!v[k])&&similar?.length===1?similar[0]:undefined
+    const before:Item|undefined=matches[0]??(decision==='link'?candidate:undefined)
     if(new Set(matches).size>1||before&&v.issueId&&get(before,'issueId')&&v.issueId!==get(before,'issueId'))errors.push('Conflicting source identities.')
     if(!before&&o.strategy==='Update existing only'||before&&o.strategy==='Add new only')excluded=true
     if(!excluded){
@@ -104,7 +115,7 @@ export function plan(data:Workspace,o:Options){
     }
     const uncertain=(!before&&titles.has(v.title?.toLowerCase()))||!!before&&!s.instance
     if(uncertain)warnings.push('Possible duplicate or missing source identifier. Confirm the match.')
-    if(uncertain&&!s.instance&&!o.confirmed&&before)errors.push('Confirm source identity or specify an instance.')
+    if(uncertain&&!s.instance&&!o.confirmed&&before&&decision!=='link')errors.push('Confirm source identity or specify an instance.')
     if((o.strategy==='Review individually'||uncertain&&!before)&&!decision)errors.push('Review and accept this row or exclude it.')
     if(!before&&ids.every(k=>!v[k]))info.push('No external ID. Future matches require review.')
     while(used.has(itemKey({id:next},data.prefix)))next++
@@ -133,7 +144,7 @@ export function plan(data:Workspace,o:Options){
     if(changed)item={...item,origin:{system:s.system,instance:s.instance,batch:o.batch,date:o.date,baseline,raw,columns}}
     if(item.value===undefined||item.points===undefined)info.push('Complete missing prioritization inputs in PriorityLab.')
     if(excluded){errors.length=0;warnings.length=0}
-    return {n,item,before,status:excluded?'Excluded':!before?'New':changed?'Updated':'Unchanged',errors,warnings,info,conflicts:local,diff,excluded}
+    return {n,item,before,candidate,status:excluded?'Excluded':!before?'New':changed?'Updated':'Unchanged',errors,warnings,info,conflicts:local,diff,excluded}
   })
   const all=new Map(data.items.map(i=>[i.id,i]))
   for(const r of rows)if(!r.excluded)all.set(r.item.id,r.item)

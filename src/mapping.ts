@@ -70,6 +70,7 @@ export function conflicts(fields:string[]){
   return fields.map(f=>!!f&&!['skip','custom',...multiple].includes(f)&&fields.filter(k=>k===f).length>1)
 }
 export const defaultValue=(k:string,v:string)=>{
+  if(Object.hasOwn(Object.prototype,v.toLowerCase().split(' ')[0]))return v
   if(k==='priority')return ({highest:'Critical',lowest:'Very Low',high:'High',low:'Low',medium:'Medium',critical:'Critical','very low':'Very Low'} as Record<string,string>)[v.toLowerCase()]??v
   if(k==='moscow')return ({must:'Must Have',should:'Should Have',could:'Could Have',wont:"Won't Have This Time"} as Record<string,string>)[v.toLowerCase().split(' ')[0]]??v
   return v

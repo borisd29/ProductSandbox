@@ -22,7 +22,7 @@ function advice(list:Rating[]){
 }
 export function PriorityLab(props:Props&{incomplete:boolean}){
   const {data,go,change,edit}=props
-  const [method,choose]=useState<Method>('RICE')
+  const [method,choose]=useState<Method>(data.preferences?.framework??'RICE')
   const [query,search]=useState(''),[filter,setFilter]=useState(props.incomplete?'Incomplete':'All items')
   const [sort,order]=useState('Priority order'),[selected,select]=useState<number[]>([])
   const [dialog,open]=useState(''),[hidden,hide]=useState<string[]>([]),[page,move]=useState(0)
@@ -36,6 +36,10 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
   const [error,problem]=useState('')
   const [format,file]=useState('CSV')
   const current=columns.includes(bulkField)?bulkField:columns[0]
+  function chooseMethod(next:Method){
+    choose(next);move(0);hide([]);compare(false)
+    if(!simulation)change({...data,preferences:{...p,framework:next}})
+  }
   const all=useMemo(()=>methods.map(m=>ranked(active.items,m,p)),[active.items,p])
   const index=methods.indexOf(method)
   const list=all[index]
@@ -81,7 +85,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
     if(!included.length)return
     const values=new Map<number,string>()
     for(const {item} of included){
-      const v=source?get(item,source):bulk.trim().replace(',','.')
+      const v=source==='priority'&&current==='moscow'?bulk:source?get(item,source):bulk.trim().replace(',','.')
       if(!v&&source)continue
       const issue=invalid(current,v,p)
       if(issue){warn(item.title+' — '+issue);return}
@@ -121,7 +125,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
     </div>
     <section>
       <div className="lab-row">
-        <label>Framework<select value={method} onChange={e=>{choose(e.target.value as Method);move(0);hide([]);compare(false)}}>{methods.map(m=><option key={m}>{m}</option>)}</select></label>
+        <label>Framework<select value={method} onChange={e=>chooseMethod(e.target.value as Method)}>{methods.map(m=><option key={m}>{m}</option>)}</select></label>
         <button onClick={()=>open('settings')}><SlidersHorizontal/>Settings</button>
         <button aria-pressed={!!simulation} onClick={()=>{simulate(simulation?undefined:data);remember(undefined)}}>{simulation?'Discard what-if':'What-if mode'}</button>
         <button disabled={!undo} onClick={()=>{if(undo){if(simulation)simulate(undo);else change(undo);remember(undefined)}}}>Undo last edit</button>
@@ -136,7 +140,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
           <p>{stats[j].complete} ready, {stats[j].incomplete} incomplete</p>
           <small>{inputs(m,p).map(k=>label(k,p)+' '+all[j].filter(r=>!!get(r.item,k)).length+'/'+list.length).join(', ')}</small>
           {guides[m].map(t=><p key={t}>{t}</p>)}
-          <button onClick={()=>{choose(m);move(0);hide([]);compare(false);setFilter('Incomplete')}}>Review missing inputs</button>
+          <button onClick={()=>{chooseMethod(m);setFilter('Incomplete')}}>Review missing inputs</button>
         </div>)}</div>
       </details>
       {simulation&&<div className="box">
@@ -222,7 +226,7 @@ export function PriorityLab(props:Props&{incomplete:boolean}){
       <label>Destination<select value={current} onChange={e=>{target(e.target.value);set('');map('')}}>{columns.map(k=><option key={k} value={k}>{label(k,p)}</option>)}</select></label>
       <label>Value source<select value={source} onChange={e=>map(e.target.value)}><option value="">Enter one value</option>
         {[...new Set(['points','value','priority',...fieldOptions])].map(k=><option key={k} value={k}>{names[k]??k}</option>)}</select></label>
-      {!source?<label>Value{options(current,p)?<select value={bulk} onChange={e=>set(e.target.value)}><option value="">Choose</option>{options(current,p)?.map(a=><option key={a}>{a}</option>)}</select>:<input value={bulk} onChange={e=>set(e.target.value)}/>}</label>:
+      {!source||source==='priority'&&current==='moscow'?<label>{source?'Map all selected priorities ('+[...new Set(included.map(r=>r.item.priority))].join(', ')+') to':'Value'}{options(current,p)?<select value={bulk} onChange={e=>set(e.target.value)}><option value="">Choose</option>{options(current,p)?.map(a=><option key={a}>{a}</option>)}</select>:<input value={bulk} onChange={e=>set(e.target.value)}/>}</label>:
       <p>Use each item’s source value as entered. No unit conversion is performed. Blank source cells are skipped. Verify the destination scale first.</p>}
       {error&&<p role="alert" className="problem">{error}</p>}
       <button className="primary" onClick={bulkEdit}>Review bulk change</button></div></Dialog>}
