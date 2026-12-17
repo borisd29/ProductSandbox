@@ -1,0 +1,143 @@
+import {estimate,summarize,type Item,type Scenario} from './model.ts'
+import {get,groups,names,put,relationIndex,type Model,type Preferences} from './schema.ts'
+
+export const methods=['RICE','ICE','WSJF','MoSCoW','Value vs Effort','Weighted'] as const
+export type Method=typeof methods[number]
+export const defaultModel:Model={id:'base',name:'Customer outcomes',criteria:[
+  {id:'customer',name:'Customer value',description:'Benefit to customers',weight:60,min:1,max:10,cost:false},
+  {id:'complexity',name:'Complexity',description:'Delivery complexity',weight:40,min:1,max:10,cost:true}
+]}
+export const defaults:Preferences={period:'Per quarter',ricePoints:false,wsjfPoints:false,iceMax:10,wsjfScale:'1,2,3,5,8,13,20',valueCut:60,effortCut:5,mustLimit:60,models:[defaultModel],model:'base'}
+export const activeModel=(p:Preferences)=>p.models.find(m=>m.id===p.model)!
+export const scale=(p:Preferences)=>p.wsjfScale.split(',').map(Number)
+export function validModel(model:Model){
+  return !!model.name.trim()&&!!model.criteria.length&&model.criteria.every(c=>c.name.trim()&&c.max>c.min&&c.weight>=0)&&
+    Math.abs(model.criteria.reduce((n,c)=>n+c.weight,0)-100)<0.00001
+}
+export function inputs(method:Method,p:Preferences){
+  switch(method){
+    case 'RICE':return ['reach','impact','confidence',p.ricePoints?'points':'effort']
+    case 'ICE':return ['iceImpact','iceConfidence','ease']
+    case 'WSJF':return ['wsValue','criticality','risk',p.wsjfPoints?'points':'size']
+    case 'MoSCoW':return ['moscow']
+    case 'Value vs Effort':return ['points','value']
+    case 'Weighted':return activeModel(p).criteria.map(c=>c.id)
+  }
+}
+export function label(k:string,p:Preferences){
+  return activeModel(p).criteria.find(c=>c.id===k)?.name??({
+    reach:'Reach ('+p.period+')',confidence:'Confidence (%)',effort:'Effort (person-months)',risk:'Risk reduction or opportunity'
+  } as Record<string,string>)[k]??names[k]??k
+}
+export function options(k:string,p:Preferences){
+  if(k==='impact')return ['3','2','1','0.5','0.25']
+  if(k==='moscow')return groups
+  if(['wsValue','criticality','risk','size'].includes(k))return scale(p).map(String)
+}
+export function invalid(k:string,v:string,p:Preferences){
+  if(!v.trim())return 'Required'
+  const choices=options(k,p)
+  if(choices)return choices.includes(v)?'':'Choose '+choices.join(', ')
+  const x=Number(v)
+  if(!Number.isFinite(x))return 'Enter a number'
+  const criterion=activeModel(p).criteria.find(c=>c.id===k)
+  if(criterion)return x<criterion.min||x>criterion.max?'Use '+criterion.min+' to '+criterion.max:''
+  if(['ease','iceImpact','iceConfidence'].includes(k))return x<1||x>p.iceMax?'Use 1 to '+p.iceMax:''
+  if(k==='confidence')return x<0||x>100?'Use 0–100%':''
+  if(k==='value')return !Number.isInteger(x)||x<1||x>100?'Use whole numbers 1–100':''
+  if(k==='points'&&(x>999||Math.round(x*100)/100!==x))return 'Use up to 999 with two decimal places'
+  if(k==='reach')return x<0||!Number.isSafeInteger(x)?'Use a nonnegative whole number':''
+  return x<=0?'Use a positive number':''
+}
+export function scoreInput(item:Item,k:string,v:string){
+  const next=put(item,k,v)
+  return k==='effort'?put(next,'effortUnit','Person-months'):next
+}
+export type Rating={item:Item;score?:number;category?:string;rank?:number;missing:string[];explain:string}
+export const quadrants=['Quick Wins','Major Projects','Fill-ins','Reconsider']
+export function rate(item:Item,method:Method,p=defaults):Rating{
+  const keys=inputs(method,p)
+  const values=keys.map(k=>get(item,k))
+  const missing=keys.flatMap((k,j)=>{
+    const error=invalid(k,values[j],p)
+    return error?[label(k,p)+' — '+error]:[]
+  })
+  if(keys.includes('effort')&&get(item,'effort')&&get(item,'effortUnit')!=='Person-months')missing.push('Confirm effort in person-months')
+  const result:Rating={item,missing,explain:missing.join(', ')}
+  if(missing.length)return result
+  const [a,b,c,d]=values.map(Number)
+  switch(method){
+    case 'RICE':return {...result,score:a*b*(c/100)/d,explain:a+' × '+b+' × '+c+'% ÷ '+d}
+    case 'ICE':return {...result,score:a*b*c,explain:a+' × '+b+' × '+c}
+    case 'WSJF':return {...result,score:(a+b+c)/d,explain:'('+a+' + '+b+' + '+c+') ÷ '+d}
+    case 'MoSCoW':return {...result,category:values[0],explain:'Assigned by the product team'}
+    case 'Value vs Effort':return {...result,category:quadrants[(b>=p.valueCut?0:2)+(a<=p.effortCut?0:1)],explain:'Value '+b+' vs '+p.valueCut+', points '+a+' vs '+p.effortCut}
+    case 'Weighted':{
+      const terms=activeModel(p).criteria.map((criterion,n)=>{
+        const x=+values[n],{min,max,cost,weight}=criterion
+        const part=(cost?max-x:x-min)/(max-min)
+        return {part:part*weight,text:criterion.name+' '+part.toFixed(3)+' × '+weight}
+      })
+      return {...result,score:terms.reduce((s,t)=>s+t.part,0),explain:terms.map(t=>t.text).join(' + ')}
+    }
+  }
+}
+export function ranked(items:Item[],method:Method,p=defaults){
+  const rows=items.map(i=>rate(i,method,p))
+  const order=(r:Rating)=>r.score!==undefined?-r.score:r.category?[...groups,...quadrants].indexOf(r.category):Infinity
+  rows.sort((a,b)=>order(a)-order(b)||a.item.id-b.item.id)
+  rows.forEach((r,j)=>{if(r.score!==undefined)r.rank=j&&r.score===rows[j-1].score?rows[j-1].rank:j+1})
+  return rows
+}
+export function readiness(rows:Rating[]){
+  const complete=rows.filter(r=>!r.missing.length).length
+  return {complete,incomplete:rows.length-complete,percent:rows.length?Math.round(100*complete/rows.length):null}
+}
+export function release(items:Item[],scenario:Scenario,ids:number[],greedy:boolean,leavesOnly:boolean){
+  const {parents,needs,resolve}=relationIndex(items)
+  const scope=new Set(scenario.scope), warnings=new Set<string>()
+  const byId=new Map(items.map(i=>[i.id,i]))
+  const candidate=new Set([...scope,...ids])
+  const existing=summarize(items,scenario)
+  let remaining=existing.remaining
+  const skipped=new Set<number>()
+  function add(id:number,stack:Set<number>):boolean{
+    if(scope.has(id))return true
+    const item=byId.get(id)
+    if(!item||stack.has(id)){warnings.add('Missing or circular dependency.');return false}
+    const children=parents.get(id)??[]
+    if(children.some(c=>candidate.has(c.id)||scope.has(c.id))){
+      if(leavesOnly){warnings.add(item.title+' omitted to avoid counting parent and child.');return false}
+      warnings.add('Check overlapping estimates for '+item.title)
+    }
+    const amount=estimate(item,scenario.unit)
+    if(amount===undefined)warnings.add('Estimate needed — '+item.title)
+    if(greedy&&(amount===undefined||existing.missing.length))return false
+    const path=new Set(stack).add(id)
+    for(const ref of needs.get(id)??[]){
+      const dep=resolve(item,ref)
+      if(!dep||!scope.has(dep.id)&&!(greedy?add(dep.id,path):candidate.has(dep.id))){
+        warnings.add(item.title+' needs '+(ref||'an unidentified dependency'))
+        if(greedy)return false
+      }
+    }
+    if(greedy&&(amount??0)>remaining+1e-8)return false
+    remaining-=amount??0;scope.add(id)
+    return true
+  }
+  for(const id of ids){
+    const count=scope.size,previous=remaining
+    if(!add(id,new Set())){
+      for(const extra of [...scope].slice(count))scope.delete(extra)
+      remaining=previous;skipped.add(id)
+    }
+  }
+  for(const id of scope){
+    const item=byId.get(id)
+    if(!item)continue
+    for(const r of needs.get(id)??[])if(!scope.has(resolve(item,r)?.id??-1))warnings.add(item.title+' needs '+r)
+    if(parents.get(id)?.some(c=>scope.has(c.id)))warnings.add('Both parent and child selected — '+item.title)
+  }
+  const plan={...scenario,scope:[...scope]}
+  return {plan,stats:summarize(items,plan),warnings:[...warnings],skipped:[...skipped]}
+}

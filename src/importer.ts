@@ -39,7 +39,7 @@ function normalize(v:Values,s:Settings,errors:string[],warnings:string[]){
     let x=Number(raw)
     if(k==='confidence'&&s.confidence==='Fraction'&&!v[k].endsWith('%'))x*=100
     if(!/^\d*\.?\d+$/.test(raw)||!Number.isFinite(x)||x<0||
-       k==='points'&&(x>999||!Number.isInteger(x*100))||k==='hours'&&(x>9999||Math.round(x*100)/100!==x)||
+       k==='points'&&(x>999||Math.round(x*100)/100!==x)||k==='hours'&&(x>9999||Math.round(x*100)/100!==x)||
        k==='value'&&(!Number.isInteger(x)||x<1||x>100)||k==='confidence'&&x>100)
       errors.push('Invalid '+names[k]+'. Check the range and units.')
     else v[k]=String(x)

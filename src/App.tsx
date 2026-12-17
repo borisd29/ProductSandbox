@@ -15,10 +15,12 @@ import { GuideSection, QuickGuide, type Topic } from './Guide'
 
 import { LayoutDashboard, Upload, History, TableProperties, ListTodo } from 'lucide-react'
 import {Overview,SourceDetails} from './Overview'
+import {PriorityLab} from './PriorityLab'
 import {Importer,Templates,HistoryView} from './Import'
 import {savedWorkspace,persist} from './database'
 import {priorityDemo} from './samples'
-import {type Screen,get} from './schema'
+import {type Screen,get,relationIndex} from './schema'
+import {release} from './scoring'
 import type {Workspace} from './model'
 import './lab.css'
 
@@ -35,7 +37,7 @@ function Gauge({ percent }: { percent: number }) {
 type Modal = 'new' | 'settings' | 'compare' | 'item' | 'remove' | 'reset' | 'help' | 'deleteScenario' | 'keys'
 
 const destinations=[
-  ['Overview',LayoutDashboard],['Product Backlog',ListTodo],['ScopeShift',Layers],['SpecProof',FileCheck2],
+  ['Overview',LayoutDashboard],['Product Backlog',ListTodo],['PriorityLab',ListChecks],['ScopeShift',Layers],['SpecProof',FileCheck2],
   ['Smart Import',Upload],['Import History',History],['Mapping Templates',TableProperties],
 ] as const
 export default function App(){
@@ -84,6 +86,8 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
   const props={data,commit,change:setData,go,edit:openItem}
   function navigate(toProof:boolean,id?:number){go(toProof?'SpecProof':'ScopeShift',id)}
   const stats = summarize(items, scenario)
+  const overlaps=page==='ScopeShift'?[...relationIndex(items).parents].filter(([id,kids])=>scenario.scope.includes(id)&&kids.some(c=>scenario.scope.includes(c.id))).map(([id])=>id):[]
+  const issues=page==='ScopeShift'?release(items,scenario,[],false,false).warnings:[]
   const totalValue = backlogValue(items)
   const prefix = data.prefix ?? 'PS'
   const draftId = editing?.id ?? nextItemId(data)
@@ -197,6 +201,7 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         {!saved && <p className="warning mb-4">Local storage is unavailable or unreadable. Changes are temporary. Enable storage or reset demo data to retry.</p>}
         {project==='demo'&&<div className="unit-note mb-4">Synthetic demo project <button className="guide-link ml-3" onClick={switchProject}>Return to my workspace</button></div>}
         {page==='Overview'?<Overview {...props} project={project} switchProject={switchProject}/>:
+          page==='PriorityLab'?<PriorityLab {...props} key={version} incomplete={featureId===-1}/>:
           page==='Smart Import'?<Importer {...props} key={version} start={featureId}/>:
           page==='Import History'?<HistoryView {...props}/>:page==='Mapping Templates'?<Templates {...props}/>:
           proof ? <SpecProof items={items} prefix={prefix} item={feature} select={setFeatureId} back={() => navigate(false)}
@@ -249,6 +254,11 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
             <p>{missing.length} selected {missing.length === 1 ? 'item needs' : 'items need'} an estimate in {unitName}. The chart shows only estimated work.</p>
             <button className="compact" onClick={() => openItem(missing[0])}>Estimate {itemKey(missing[0], prefix)}</button>
           </div>}
+          {!!issues.length&&<details className="release-check">
+            <summary>{issues.length} hierarchy or dependency warnings. All selected estimates count.</summary>
+            {issues.map(w=><p key={w}>{w}</p>)}
+            {!!overlaps.length&&<button onClick={()=>{if(confirm('Remove '+overlaps.length+' parent items from this release only?'))update({scope:scenario.scope.filter(id=>!overlaps.includes(id))})}}>Keep child items only</button>}
+          </details>}
           {!!gaps.length && <details className="release-check">
             <summary><span role="status">{gaps.length} selected {gaps.length === 1 ? 'feature needs' : 'features need'} requirements review. You can proceed.</span></summary>
             {gaps.map(i => <button key={i.id} onClick={() => navigate(true,i.id)}>{itemKey(i,prefix)} — {i.title}</button>)}
@@ -402,8 +412,13 @@ function Project({initial,project,switchProject}:{initial:Workspace;project:stri
         </div>
       })}
     </Dialog>}
-    {modal === 'help' && <Dialog title={proof ? 'SpecProof quick guide' : 'ScopeShift quick guide'} close={close} wide>
-      {proof ? <SpecGuide/> : <QuickGuide first={topic} plan={{items, scenario, prefix}}/>}
+    {modal === 'help' && <Dialog title={page+' quick guide'} close={close} wide>
+      {proof ? <SpecGuide/> : page==='ScopeShift'||page==='Product Backlog'?<QuickGuide first={topic} plan={{items, scenario, prefix}}/>:
+        <div className="grid gap-3">
+          <p>Choose Import Backlog to enter items manually, paste a table or select a local file. Review field matches and confirm the preview. Use a consistent source identifier for future updates.</p>
+          <p>PriorityLab ranks items with complete inputs. Choose a framework, enter missing values and use What-if mode to try changes before applying them.</p>
+          <p>Use SpecProof to check requirements and ScopeShift to plan a release. Back up the current project from Overview before clearing your browser data.</p>
+        </div>}
     </Dialog>}
   </div>
 }

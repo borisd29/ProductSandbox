@@ -42,7 +42,7 @@ function Effort() {
       <dt>8 story points</dt><dd>Work across systems, such as connecting a sign-in provider and testing failures.</dd>
       <dt>13+ story points</dt><dd>Large or uncertain work. Consider splitting it or investigating unknowns first.</dd>
     </dl>
-    <p>These are suggested anchors. Discuss different estimates with the team and enter an agreed whole number from 1 to 999. Keep the same scale across scenarios.</p>
+    <p>These are suggested anchors. Agree on a scale with the team. Enter up to 999 points with at most two decimal places. Leave the estimate empty if it is unknown.</p>
     <TimeExample/>
   </>
 }

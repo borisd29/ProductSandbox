@@ -35,3 +35,16 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f7fc;padding:12px
 .lab .stages button {font-size:12px;padding:6px 10px}
 .lab footer {flex-wrap:wrap}
 @media(max-width:600px){.lab section{padding:14px}.lab .lab-row>*{max-width:100%}.lab .lab-row label{min-width:0}.lab .stages{gap:4px}}
+.lab .matrix {position:relative;display:grid;height:330px;margin:12px}
+.matrix>div {color:#35537e;font-weight:600;background:#eff4fc;border:1px dashed #c5d6ec;padding:10px;overflow:hidden}
+.matrix>div:first-child {background:#dff6ee;color:#006749}
+.matrix>div:last-of-type {background:#fff0dd;color:#7e410e}
+.matrix button[aria-pressed] {position:absolute;height:17px;width:17px;min-height:0;padding:0;transform:translate(-50%,50%);border-radius:50%;background:#2863d6;border:2px solid white;box-shadow:0 1px 5px #13215435}
+.matrix button[aria-pressed=true] {background:#8c2bbf;outline:3px solid #ca92eb;z-index:1}
+.sheet table .picked td {background:#eef4ff}
+.lab .bucket {display:grid;gap:6px;max-height:225px;overflow:auto}
+.lab .bucket button {width:100%;text-align:left;justify-content:start}
+.lab progress {max-width:100%;accent-color:var(--blue)}
+.lab .sheet button.guide-link {text-align:left;justify-content:start;white-space:normal}
+.lab .sheet td:nth-child(2) {min-width:190px}
+.lab section .ml-auto {max-width:100%}

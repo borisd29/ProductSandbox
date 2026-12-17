@@ -18,7 +18,7 @@ export function Overview({data,commit,go,edit,project,switchProject}:Props&{proj
       <section><h2>SpecProof</h2><b>{data.items.filter(i=>review(i.spec).complete).length}</b><p>Items with complete requirements</p><button className="guide-link" onClick={()=>go('SpecProof')}>Review requirements →</button></section>
       <section><h2>ScopeShift</h2><b>{plan.scope.length}</b><p>{plan.name} — {capacityStatus(summarize(data.items,plan))}</p><button className="guide-link" onClick={()=>go('ScopeShift')}>Review release →</button></section>
     </div>
-    <section><h2>Start with your own work</h2><p>Enter one or more items by hand, paste a table or use an export from Jira. Only a title is required. Review changes before saving.</p>
+    <section><div className="lab-row"><h2 className="mr-auto">Start with your own work</h2><button onClick={()=>go('PriorityLab')}>Open PriorityLab →</button></div><p>Enter one or more items by hand, paste a table or use an export from Jira. Only a title is required. Review changes before saving.</p>
       <div className="lab-row"><button onClick={()=>go('Smart Import',1)}>Enter work items manually</button><button onClick={()=>go('Smart Import',2)}>Paste table</button></div>
     </section>
     <section><h2>{project==='main'?'My workspace':'Synthetic demo project'}</h2>

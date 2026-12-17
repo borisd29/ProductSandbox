@@ -55,7 +55,7 @@ export function backlogValue(items: Item[]) {
 
 // Time estimates share a single source in hours. Add integer hundredths of an
 // hour to keep fractional estimates exact at the overload boundary.
-const precision = { points: 1, hours: 100, days: 100 * hoursPerDay }
+const precision = { points: 100, hours: 100, days: 100 * hoursPerDay }
 
 export function timeInHours(amount: number, unit: 'hours' | 'days') {
   return Math.round(amount * precision[unit]) / precision.hours
@@ -89,7 +89,8 @@ export function formatEffort(amount: number, unit: Unit) {
 
 export function inputLimits(unit: Unit, capacity = false) {
   const max = unit === 'points' ? (capacity ? 9999 : 999) : (capacity ? 99999 : 9999) / (unit === 'days' ? hoursPerDay : 1)
-  return { min: 1 / precision[unit], step: 1 / precision[unit], max }
+  const step = capacity && unit==='points' ? 1 : 1 / precision[unit]
+  return { min: step, step, max }
 }
 
 export function scopedItems(items: Item[], scenario: Scenario) {
