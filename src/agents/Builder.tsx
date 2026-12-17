@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Dialog } from '../Dialog'
 import { itemKey, type Workspace } from '../model'
 import { categories, categoryIds, type Category } from '../requirements'
@@ -8,7 +8,7 @@ import { builtins, testCase, validateScenario, type Scenario } from './scenarios
 
 export const uid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8)
 export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custom:Scenario[];save:(list:Scenario[])=>void;launch:(c:Scenario)=>void;evaluate:(c:Scenario)=>void}){
-  const [selected,select]=useState(builtins[0].id)
+  const [selected,select]=useState(custom[0]?.id??builtins[0].id)
   const [draft,edit]=useState<Scenario>()
   const [error,warn]=useState('')
   const [remove,ask]=useState(false)
@@ -18,8 +18,8 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
   const item=data.items.find(i=>i.id===(draft?draft.feature:c.feature))
   const criterion=item?.spec?.criteria.find(a=>a.id===c.criterion)
   function change(patch:Partial<Scenario>){if(draft)edit({...draft,...patch})}
-  function begin(next:Scenario){warn('');edit(next)}
-  function reset(){if(draft){edit(draft.id===c.id?c:{...c,name:c.name+' copy',id:draft.id});warn('')}}
+  const original=useRef<Scenario|undefined>(undefined)
+  function begin(next:Scenario){original.current=next;warn('');edit(next)}
   const template=agents[draft?.agent??c.agent]
   return <section className="agent-card">
     <div className="agent-row"><h2>Scenario Builder</h2>
@@ -69,7 +69,10 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
         </select></label>
         <label>Initial role<select value={draft.role} onChange={e=>change({role:e.target.value as Role})}>{roles.map(r=><option key={r}>{r}</option>)}</select></label>
         <details><summary>Initial fields and policies</summary>
-          {Object.entries(template.fields).map(([k,label])=><label key={k}>{label}<input maxLength={200} value={draft.initial[k]??''} onChange={e=>change({initial:{...draft.initial,[k]:e.target.value}})}/></label>)}
+          {Object.entries(template.fields).map(([k,label])=><label key={k}>{label}{template.options[k]?
+            <select value={draft.initial[k]??''} onChange={e=>change({initial:{...draft.initial,[k]:e.target.value}})}>
+              <option value="">Not provided</option>{template.options[k].map(o=><option key={o}>{o}</option>)}
+            </select>:<input maxLength={200} value={draft.initial[k]??''} onChange={e=>change({initial:{...draft.initial,[k]:e.target.value}})}/>}</label>)}
           {Object.keys(defaults).map(k=><label key={k}>{k} ({k==='duration'?'days':'USD'})<input type="number" min="1" max="1000000" required value={draft.rules[k as keyof typeof defaults]||''} onChange={e=>change({rules:{...draft.rules,[k]:+e.target.value}})}/></label>)}
         </details>
         <details><summary>Injected conditions ({draft.faults.length})</summary><div className="faults">{choices(draft.agent).map(f=><label key={f}><input type="checkbox" checked={draft.faults.includes(f)} onChange={e=>change({faults:e.target.checked?[...draft.faults,f]:draft.faults.filter(x=>x!==f)})}/> {f}</label>)}</div></details>
@@ -82,7 +85,7 @@ export function Builder({data,custom,save,launch,evaluate}:{data:Workspace;custo
         <label><input type="checkbox" checked={draft.approval} onChange={e=>change({approval:e.target.checked})}/> Expect approval routing</label>
         <label><input type="checkbox" checked={draft.escalation} onChange={e=>change({escalation:e.target.checked})}/> Expect human escalation</label>
         {error&&<p className="warning" role="alert">{error}</p>}
-        <footer><button type="button" onClick={reset}>Reset fields</button><button type="button" onClick={()=>edit(undefined)}>Cancel</button><button className="primary">Save scenario</button></footer>
+        <footer><button type="reset" onClick={()=>{edit(original.current);warn('')}}>Reset fields</button><button type="button" onClick={()=>edit(undefined)}>Cancel</button><button className="primary">Save scenario</button></footer>
       </form>
     </Dialog>}
   </section>

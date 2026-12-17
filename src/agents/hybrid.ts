@@ -37,14 +37,17 @@ export function validateAI(raw:string,text:string,ctx:Context):Interpretation|un
     }
     const local=parse(text,ctx)
     if(!safe.includes(local.intent))return
+    if(obj.intent==='edit' && local.intent==='clarify' && /\b(or|not|never|no|ignore)\b/i.test(text))return
     if(obj.intent==='edit' && (!Object.keys(fields).length||Object.keys(local.fields).some(k=>!fields[k])))return
     if(obj.intent==='edit' && Object.entries(fields).some(([k,v])=> local.fields[k] && local.fields[k].toLowerCase()!==v.toLowerCase()))return
     const question=obj.question
-    if(question && (obj.intent!=='clarify'||!/^(what|which|could you|can you|how many) [a-z ,'-]{2,100}\?$/i.test(question)))return
+    if(question && (obj.intent!=='clarify'||!/^(what|which|could you|can you|how many) [a-z ,'-]{2,100}\?$/i.test(question)
+      || /password|secret|credential|token|bypass|approved|payment|ignore|execute/i.test(question)))return
     return {intent:obj.intent,fields,note:question}
   } catch{return}
 }
 export interface BrowserProvider {
+  modelId?:string
   generate(task:ReturnType<typeof languageTask>):Promise<string>
 }
 export function needsModel(text:string,s:Session){
@@ -58,5 +61,5 @@ export async function interpretLocal(s:Session,text:string,model:BrowserProvider
 export async function turn(s:Session,text:string,model?:BrowserProvider){
   if(!model || !needsModel(text,s))return step(s,{text})
   const ai=await interpretLocal(s,text,model)
-  return ai?step(s,{text,ai}):step(s,{text,fallback:'Browser AI output did not pass validation. Rule-based simulation handled this message.'})
+  return ai?step(s,{text,ai,model:model.modelId}):step(s,{text,fallback:'Browser AI output did not pass validation. Rule-based simulation handled this message.'})
 }

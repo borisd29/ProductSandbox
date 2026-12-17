@@ -1,6 +1,13 @@
 import { agents, choices, defaults, roles, type Condition, type Fields, type Role, type Rules } from './world.ts'
 import { start, states, step, type Event, type Session, type State } from './engine.ts'
-import { categoryIds, type Category } from '../requirements.ts'
+import { categories, categoryIds, type Assessment, type Category } from '../requirements.ts'
+
+export function coverageAdvice(category:Category,assessment?:Assessment){
+  if(assessment?.status==='covered')return {gap:false,message:'Marked covered. Check that the examples reflect this test.'}
+  if(assessment?.status==='excluded'&&assessment.reason.trim())return {gap:false,message:'Not applicable — '+assessment.reason}
+  const label=assessment?.status==='missing'?'Missing':'Unassessed'
+  return {gap:true,message:label+'. '+categories[category][1]}
+}
 
 export type Scenario={
   id:string; name:string; description:string; agent:string; initial:Fields; role:Role
@@ -123,5 +130,7 @@ export const builtins:Scenario[]=[
   testCase('C02','Critical outage handoff',submit,'Escalated',{agent:'support',initial:{issue:'Outage',description:'No service',resolution:'Unresolved'},escalation:true,category:'escalation'}),
   testCase('C03','Operator corrects resolution',[...submit,'Role: Human support operator','Resolved','Return to agent','Role: Employee',...submit],'Completed',
     {agent:'support',initial:{issue:'Login',description:'Account locked',resolution:'Unresolved'},escalation:true,category:'escalation'}),
+  testCase('C04','Confirm restored service after an outage',[...submit,'Role: Human support operator','Resolve','Role: Employee',...submit],'Completed',
+    {agent:'support',initial:{issue:'Outage',description:'Service unavailable',resolution:'Unresolved'},escalation:true,category:'recovery',required:['resolveCase','Close case']}),
 ]
 

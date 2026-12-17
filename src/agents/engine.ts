@@ -1,19 +1,21 @@
-import { agents, catalog, defaults, delegate, money, operator, requester, type Condition, type Fields, type Role, type Rules } from './world.ts'
+import { agents, catalog, defaults, delegate, money, operator, records, requester, type Condition, type Fields, type Role, type Rules } from './world.ts'
 import { parse, type Interpretation } from './language.ts'
 import { inspect } from './rules.ts'
 
 export const states=['Idle','Collecting information','Validating','Awaiting clarification','Awaiting confirmation','Awaiting approval','Approved','Rejected','Executing','Partially completed','Failed','Escalated','Completed','Cancelled'] as const
 export type State=typeof states[number]
-export type Message={source:'Rule-based simulation'|'Browser AI'|'System notification'|'User';text:string;time:string;role:Role}
+export type Message={source:'Rule-based simulation'|'Browser AI'|'System notification'|'User';text:string;time:string;role:Role;model?:string}
 export type Entry={operation:string;input:string;result:string;rule:string;status:'Success'|'Blocked';provider:string;time:string;role:Role}
 export type Session={
   id:string; agent:string; role:Role; fields:Fields; faults:Condition[]; rules:Rules; state:State
   confirmed:boolean; approved:boolean; delegated:boolean; done:string[]; messages:Message[]; log:Entry[]
+  resolvedByOperator?:boolean
   handoff?:{time:string; reason:string; previous:State; summary:string; collected:Fields; pending:string[]; policy:string}
 }
 export const terminal=(s:Session)=>s.state==='Completed'||s.state==='Cancelled'
-export const examine=(s:Session)=>inspect(s.agent,s.fields,s.faults,s.rules)
-export const context=(s:Session)=>({agent:s.agent,fields:s.fields,pending:examine(s).pending,state:s.state})
+export const examine=(s:Session)=>inspect(s.agent,s.fields,s.faults,s.rules,s.resolvedByOperator)
+export const context=(s:Session)=>({agent:s.agent,fields:s.fields,pending:examine(s).pending,state:s.state,
+  recent:s.messages.slice(-3).map(m=>m.text.slice(0,100))})
 export function notify(s:Session,text:string,source:Message['source']='System notification'){
   s.messages.push({text,source,time:new Date().toISOString(),role:s.role})
 }
@@ -22,7 +24,7 @@ export function start(agent='procurement',id='REQ-001',fields:Fields={},rules=de
   notify(s,agents[agent].description+' '+agents[agent].objective,'Rule-based simulation')
   return s
 }
-export type Event = {text:string; ai?:Interpretation; fallback?:string}|{role:Role}|{faults:Condition[]}|{edit:Fields}|{rules:Rules}
+export type Event = {text:string; ai?:Interpretation; model?:string; fallback?:string}|{role:Role}|{faults:Condition[]}|{edit:Fields}|{rules:Rules}
 export function step(prev:Session,event:Event):Session {
   const s={...prev,log:[...prev.log],messages:[...prev.messages],done:[...prev.done]}
   const template=agents[s.agent]
@@ -66,15 +68,23 @@ export function step(prev:Session,event:Event):Session {
   const interpreted='ai' in event && event.ai && ['quote','status','policy','edit','alternative','clarify'].includes(event.ai.intent) ? event.ai : undefined
   const parsed:Interpretation='edit' in event ? {intent:'edit',fields:event.edit} : interpreted || parse(input,context(s))
   const {intent,fields,note}=parsed
-  const provider=interpreted?'Browser AI':'Rule-based simulation'
+  const provider=interpreted?'Browser AI'+('model' in event&&event.model?' / '+event.model:''):'Rule-based simulation'
   log('identifyIntent',intent,'Classify the message',true,input,provider)
   log('extractRequestDetails',JSON.stringify(fields),'Allow listed fields only',true,input,provider)
-  if(interpreted) notify(s,interpreted.note || 'Interpreted as '+intent+(Object.keys(fields).length?' ('+Object.values(fields).join(', ')+')':'')+'.','Browser AI')
+  if(interpreted) {
+    notify(s,interpreted.note || 'Interpreted as '+intent+(Object.keys(fields).length?' ('+Object.values(fields).join(', ')+')':'')+'.','Browser AI')
+    if('model' in event)s.messages[s.messages.length-1].model=event.model
+  }
   const has=(f:Condition)=>s.faults.includes(f)
   const info=examine(s)
   const assigned=s.delegated?delegate:info.assigned
   const pending=()=>info.pending ? 'Please provide '+template.fields[info.pending].toLowerCase()+'.' : 'Review the details and choose Submit.'
   if(intent==='status'){
+    const prior=records.find(r=>input.toUpperCase().includes(r.id))
+    if(prior){
+      log('lookupRequest',prior.state,'Read synthetic record',true,prior.id)
+      return say(prior.id+' — '+prior.title+' is '+prior.state.toLowerCase()+'.')
+    }
     log('lookupRequest',s.state,'Read current request',true,s.id)
     return say(s.id+' is '+s.state.toLowerCase()+'. '+(s.done.length?'Finished: '+s.done.join(', ')+'. ':'')+(s.state==='Awaiting approval'?'Waiting for '+assigned+'.':''))
   }
@@ -109,6 +119,11 @@ export function step(prev:Session,event:Event):Session {
   }
   if(intent==='return'||intent==='resolve'){
     if(!operatorMode) return block('Only a support operator can return an escalated request.')
+    if(intent==='resolve'&&s.agent==='support'){
+      s.fields={...s.fields,resolution:'Resolved'}
+      s.resolvedByOperator=true
+      log('resolveCase','Operator recorded resolution','Employee must confirm closure')
+    }
     log('returnToAgent',intent,'Revalidate before submission')
     return say('Returned to the agent. Switch to Employee to review and submit.','Collecting information')
   }
@@ -127,6 +142,7 @@ export function step(prev:Session,event:Event):Session {
     if(s.done.length) return block('Part of this request ran. Retry the remaining steps or cancel.')
     if(Object.keys(fields).some(k=>!Object.hasOwn(template.fields,k))) return block('Unsupported field.')
     invalidate()
+    s.resolvedByOperator=false
     s.fields={...s.fields,...fields}
     const report=validate()
     if(operatorMode) return say('Correction recorded. '+(report.error??'Return the request to the agent.'))

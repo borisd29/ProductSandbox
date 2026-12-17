@@ -20,3 +20,7 @@
 - [README.md](README.md) съдържа стъпките за ръчна проверка.
 
 Agent Scenarios, RoleView, PolicyPatch и Decision Log остават извън v0.2.
+
+## v0.3 — Agent Scenarios
+
+Архитектурата, резултатите от проверките и оставащите стъпки за Browser AI са в [PROGRESS.md](PROGRESS.md). [README.md](README.md) съдържа шест демонстрации и инструкции за Windows 11.

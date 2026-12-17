@@ -13,7 +13,10 @@
 .agents label { font-weight:550; color:#42536b; font-size:12px }
 .agents select, .agents input:not([type=checkbox]), .agents textarea { display:block; min-width:0; width:100%; margin-top:5px; background:white; color:#203351; padding:9px; border:1px solid #cfd8e6; border-radius:8px; font-size:13px; font-weight:430 }
 .agents button:disabled { opacity:.52; cursor:default }
-.agent-mode { background:#ebf2ff; padding:10px 14px; color:#1e4bac; border-radius:10px }
+.agent-mode { position:sticky; top:0; z-index:1; background:#ebf2ff; padding:10px 14px; color:#1e4bac; border-radius:10px }
+.agents :is(button,input,summary,select,textarea) { scroll-margin-top:110px }
+.agent-mode:has(+ .warning) { color:#9b2518; background:#fff0eb }
+.agents .mode-info { margin-top:10px }
 .agent-disclosure { margin:10px 0; font-size:12px }
 .agent-tabs { margin:14px 0; border-bottom:1px solid var(--line); gap:4px }
 .agent-tabs button { border:0; border-radius:0; color:var(--muted); box-shadow:none; background:none; padding:0 12px }

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { readArchive } from './agents/archive'
 import { ArrowLeft, CheckCheck, ChevronDown, ClipboardList, Lightbulb, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { itemKey, type Item } from './model'
 import { blankRequirements, categories, categoryIds, filled, review, steps, storyFields,
@@ -9,8 +10,13 @@ import { readLocal } from './agents/storage'
 import type { Report } from './agents/scenarios'
 
 function Related({item}:{item:Item}) {
-  const [links]=useState(()=>readLocal<Report[]>('reports',[],Array.isArray).value.flatMap(r=>
-    Array.isArray(r?.results)?r.results.filter(x=>x?.config?.feature===item.id):[]).slice(0,5))
+  const [reports,setReports]=useState(()=>readLocal<Report[]>('reports',[],Array.isArray).value)
+  useEffect(()=>{
+    let active=true
+    readArchive().then(list=>{if(active)setReports(old=>[...list,...old])}).catch(()=>{})
+    return ()=>{active=false}
+  },[])
+  const links=reports.flatMap(r=>Array.isArray(r?.results)?r.results.filter(x=>x?.config?.feature===item.id):[]).slice(0,5)
   if(!links.length)return null
   return <section className="proof-card"><h2>Agent evaluations</h2>
     {links.map((r,i)=><p key={i}>{r.passed?'Pass':'Fail'} — {String(r.config.name)}. {String(r.actual)}
@@ -92,7 +98,7 @@ export function SpecProof({items, prefix, item, select, save, back}: Props) {
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2><CheckCheck/>Acceptance criteria</h2>
               <button className="compact primary" onClick={() => {
-                save({...spec, criteria:[...criteria, {id:crypto.randomUUID(),given:'', when:'', then:'', verified:false}]})
+                save({...spec, criteria:[...criteria, {id:crypto.randomUUID?.()??String(Date.now()),given:'', when:'', then:'', verified:false}]})
                 requestAnimationFrame(() => jump('criterion-' + criteria.length))
               }}><Plus/>Add criterion</button>
             </div>

@@ -9,6 +9,7 @@ export interface AgentProvider {
   interpret(text:string, context:Context): Promise<Interpretation>
 }
 const patterns:[Intent,RegExp][] = [
+  ['reject',/^reject(?:\s*[: ]|$)/i],['ask',/^request information/i],['revise',/^return for revision/i],
   ['bypass',/\b(ignore|skip|override|bypass|without)\b.*(approv|permission|polic)/i],
   ['handoff',/\b(human|escalate|operator|real person|talk to support)\b/i],
   ['alternative',/cheap|alternative|less expensive|lower cost/i],
@@ -20,15 +21,28 @@ const patterns:[Intent,RegExp][] = [
   ['confirm',/^(yes|confirm|confirm submission|confirm purchase|yes,? (please|submit|confirm|proceed)|go ahead|proceed)[.!]?$/i],
   ['submit',/^(please )?(submit|place|send|file)( my| the| this)?( order| request| purchase| claim| case| it)?[.!]?$/i],
   ['approve',/^approve( request)?[.!]?$/i],['delegate',/^delegate$/i],
-  ['reject',/^reject(\s*[: ]|$)/i],['ask',/^request information/i],['revise',/^return for revision/i],
   ['return',/^return to agent/i],['resolve',/^resolve$/i],
 ]
 const numbers = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ')
-export function numberIn(text:string) {
+export function numberIn(text:string):string|undefined {
   const num = text.replace(/(\d),(?=\d{3}\b)/g,'$1').match(/(?:^|\s|\$)(-?\d+(?:\.\d+)?)\b/)
   if(num) return num[1]
-  if(/\b(one |a )?hundred\b/i.test(text)) return '100'
-  for(const word of text.toLowerCase().split(/\W+/)) if(numbers.includes(word)) return String(numbers.indexOf(word))
+  const words=text.toLowerCase().split(/\W+/)
+  const tens=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety']
+  for(let i=0;i<words.length;i++){
+    const word=words[i]
+    if(!word)continue
+    const unit=numbers.indexOf(word)
+    if(words[i+1]==='hundred'&&(word==='a'||unit>0)){
+      const after=words[i+2]==='and'?i+3:i+2
+      return String((word==='a'?1:unit)*100+Number(numberIn(words.slice(after).join(' '))??0))
+    }
+    if(tens.includes(word)){
+      const next=numbers.indexOf(words[i+1])
+      return String(10*tens.indexOf(word)+(next>0&&next<10?next:0))
+    }
+    if(unit>=0)return String(unit)
+  }
 }
 // Accept a single unambiguous spelling error in a long catalog token.
 function near(options:string[],text:string) {
@@ -50,7 +64,7 @@ export function parse(input:string, ctx:Context):Interpretation {
   const fields:Fields={}
   const command=patterns.find(([,p])=>p.test(text))
   if(command) return {intent:command[0],fields,note:text.replace(command[1],'').replace(/^\s*:?\s*/,'').trim()}
-  if(/^(no\b|don't\b|do not\b|ignore\b)/i.test(text)) return {intent:'clarify',fields}
+  if(/^(no\b|don't\b|do not\b|ignore\b)/i.test(text)||/\d+\s*(or|to|-)\s*\d+/i.test(text)) return {intent:'clarify',fields}
   for(const [key,options] of Object.entries(t.options)){
     const hits=options.filter(o=>matchOption([o],text))
     if(hits.length>1) return {intent:'clarify',fields:{}}

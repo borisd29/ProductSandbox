@@ -346,7 +346,7 @@ export default function App() {
       {actions('Delete scenario', () => {setData({ ...data, active: 0, scenarios: scenarios.filter((_,i) => i !== active) }); close()}, true)}
     </Dialog>}
     {modal === 'reset' && <Dialog title="Reset demo data?" close={close}>
-      <p>This will replace all backlog items, requirements and scenarios with the original demo. This action cannot be undone.</p>
+      <p>This will replace ScopeShift backlog items, requirements and release scenarios with the original demo. Agent sessions and reports will remain. This action cannot be undone.</p>
       {actions('Reset demo data', () => {setBlocked(false); setData({...demo, items:initializeItems(demo.items)}); setFeatureId(undefined); clearFilters(); close()}, true)}
     </Dialog>}
     {modal === 'compare' && <Dialog title="Compare scenarios" close={close} wide>

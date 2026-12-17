@@ -1,7 +1,7 @@
 import { agents, approved, catalog, departments, delegate, finance, money, type Condition, type Fields, type Rules, type Role } from './world.ts'
 
 export type Check = {operation:string; result:string; rule:string; ok:boolean}
-export function inspect(agent:string, fields:Fields, faults:Condition[], rules:Rules) {
+export function inspect(agent:string, fields:Fields, faults:Condition[], rules:Rules, resolvedByOperator=false) {
   const template=agents[agent]
   const has=(f:Condition)=>faults.includes(f)
   const checks:Check[]=[]
@@ -63,7 +63,7 @@ export function inspect(agent:string, fields:Fields, faults:Condition[], rules:R
   }
   if(agent==='support'){
     const priority=fields.issue==='Outage'?'Critical':fields.issue==='Login'?'High':'Normal'
-    routeHuman=fields.issue==='Outage'||fields.resolution==='Unresolved'
+    routeHuman=fields.issue==='Outage'&&!resolvedByOperator||fields.resolution==='Unresolved'
     check('classifyCase',true,priority,template.policy)
     policy=priority+' priority. '+template.policy
     tasks=['Register '+priority+' case','Confirm resolution','Close case']

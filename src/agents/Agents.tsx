@@ -12,22 +12,38 @@ import { agents, company, roles } from './world'
 import { start, states, step, type Event, type Session } from './engine'
 import { Play, Activity, roleOptions, type RoleChoice } from './Play'
 import { readLocal, writeLocal } from './storage'
+import { archive, readArchive } from './archive'
 import './agents.css'
 
 const fresh=(agent='procurement')=>start(agent,'REQ-'+Date.now().toString(36).toUpperCase())
 function valid(s:Session){
-  return Object.hasOwn(agents,s.agent)&&states.includes(s.state)&&roles.includes(s.role)&&!!s.fields&&!!s.rules&&
-    [s.done,s.messages,s.log,s.faults].every(Array.isArray)
+  return typeof s.id==='string' && Object.hasOwn(agents,s.agent)&&states.includes(s.state)&&roles.includes(s.role)&&!!s.fields&&!!s.rules&&
+    Object.values(s.fields).every(v=>typeof v==='string') && ['threshold','limit','receipt','duration'].every(k=>Number.isSafeInteger(s.rules[k as keyof typeof s.rules])) &&
+    [s.done,s.messages,s.log,s.faults].every(Array.isArray) && s.messages.every(m=>typeof m.text==='string') &&
+    s.log.every(e=>typeof e.operation==='string'&&typeof e.result==='string') && (!s.handoff||Array.isArray(s.handoff.pending)&&!!s.handoff.collected)
+}
+function validReport(r:Report){
+  return typeof r.id==='string'&&typeof r.when==='string'&&Array.isArray(r.results)&&r.results.every(x=>x.config&&Array.isArray(x.actions)&&Array.isArray(x.errors)&&!validateScenario(x.config))
 }
 export default function Agents(product:Product){
   const [stored]=useState(()=>readLocal<Scenario[]>('custom',[],list=>Array.isArray(list)&&list.every(c=>!validateScenario(c))))
-  const [history]=useState(()=>readLocal<Report[]>('reports',[],list=>Array.isArray(list)&&list.every(r=>Array.isArray(r.results)&&r.results.every(x=>x.config&&Array.isArray(x.actions)&&Array.isArray(x.errors)&&!validateScenario(x.config)))))
-  const [results]=useState(()=>readLocal<Comparison[]>('comparisons',[],list=>Array.isArray(list)&&list.every(r=>Array.isArray(r.rows)&&r.rows.every(x=>x.actual&&x.baseline&&x.probe?.expected?.fields))))
+  const [history]=useState(()=>readLocal<Report[]>('reports',[],list=>Array.isArray(list)&&list.every(validReport)))
+  const [results]=useState(()=>readLocal<Comparison[]>('comparisons',[],list=>Array.isArray(list)&&list.every(r=>typeof r.status==='string'&&typeof r.model==='string'&&typeof r.when==='string'&&Array.isArray(r.rows)&&r.rows.every(x=>x.actual&&x.baseline&&x.probe?.expected?.fields))))
   const [comparisons,store]=useState(results.value)
   const [count,advance]=useState(0)
   const [custom,configure]=useState(stored.value)
   const [reports,record]=useState(history.value)
   const [storageError,storageWarn]=useState(false)
+  useEffect(()=>{
+    let active=true
+    readArchive().then(rows=>{
+      if(!active)return
+      const verified=rows.filter(validReport)
+      if(rows.length!==verified.length)storageWarn(true)
+      record(current=>[...current,...verified.filter(r=>!current.some(c=>c.id===r.id))].sort((a,b)=>b.when.localeCompare(a.when)))
+    }).catch(()=>storageWarn(true))
+    return ()=>{active=false}
+  },[])
   const [script,scriptSet]=useState<{c:Scenario;index:number}>()
   function save(list:Scenario[]){
     configure(list)
@@ -37,7 +53,7 @@ export default function Agents(product:Product){
     const results=cases.map(c=>evaluate(c,run(c)))
     const list=[{id:uid(),when:new Date().toISOString(),results},...reports]
     record(list)
-    if(history.blocked||!writeLocal('reports',list))storageWarn(true)
+    void archive(list[0]).catch(()=>storageWarn(true))
     view('Evaluation Lab')
   }
   function rehearsal(c:Scenario){
@@ -56,10 +72,17 @@ export default function Agents(product:Product){
   const [instant,setInstant]=useState(true)
   const lock=useRef(false)
   const epoch=useRef(0)
+  const pendingText=useRef('')
   const mode=useMode(message=>{
+    const interrupted=pendingText.current
+    pendingText.current=''
     epoch.current++;lock.current=false;work(false)
     set(list=>{
       const current={...list[0],messages:[...list[0].messages]}
+      if(interrupted){
+        notify(current,interrupted,'User')
+        notify(current,'This message was interrupted. No action was taken. Please send it again.')
+      }
       notify(current,message)
       return [current,...list.slice(1)]
     })
@@ -90,6 +113,7 @@ export default function Agents(product:Product){
   }
   async function send(text:string){
     if(lock.current)return
+    pendingText.current=text
     lock.current=true;work(true)
     const token=epoch.current
     try {
@@ -98,7 +122,7 @@ export default function Agents(product:Product){
       const next=await turn(s,text,mode.client)
       if(epoch.current===token)set(list=>[next,...list.slice(1)])
     }catch{if(epoch.current===token)mode.failed('Please retry your last message.')}
-    finally{if(token===epoch.current){lock.current=false;work(false)}}
+    finally{if(token===epoch.current){pendingText.current='';lock.current=false;work(false)}}
   }
   function launch(session:Session){scriptSet(undefined);set(list=>[session,...list.filter(old=>old.id!==session.id)]);view('Playground')}
   return <div className="agents">
@@ -106,7 +130,7 @@ export default function Agents(product:Product){
     {mode.panel}
     <p className="agent-disclosure">Business actions in this workspace are simulated. Browser AI processes language locally and does not perform real enterprise transactions.</p>
     {(blocked||error)&&<p className="warning">Session storage unavailable or full. Export before leaving. Older data has been preserved.</p>}
-    {(stored.blocked||history.blocked||storageError)&&<p className="warning">Scenario or report storage is unreadable or full. Changes may be temporary. Export results before leaving.</p>}
+    {(stored.blocked||history.blocked||results.blocked||storageError)&&<p className="warning">Scenario or report storage is unreadable or full. Changes may be temporary. Export results before leaving.</p>}
     <div className="agent-tabs">{['Playground','Activity log','Scenario Builder','Evaluation Lab'].map(t=><button disabled={busy} key={t} aria-pressed={tab===t} onClick={()=>view(t)}>{t}</button>)}</div>
     {tab==='Scenario Builder'?<Builder data={product.data} custom={custom} save={save} launch={rehearsal} evaluate={c=>execute([c])}/>:
     tab==='Evaluation Lab'?<div className="agent-stack">
@@ -117,7 +141,7 @@ export default function Agents(product:Product){
       <label>Agent<select value={s.agent} onChange={e=>launch(fresh(e.target.value))}>{Object.entries(agents).map(([k,t])=><option key={k} value={k}>{t.name}</option>)}</select></label>
       <label>Test role<select value={s.role} onChange={e=>act({role:e.target.value as RoleChoice})}>{roleOptions}</select></label>
       <label>Conversation history<select value={s.id} onChange={e=>launch(sessions.find(x=>x.id===e.target.value)!)}>{sessions.map(x=><option key={x.id} value={x.id}>{x.id} / {x.state}</option>)}</select></label>
-      <button onClick={()=>launch(fresh(s.agent))}>Restart</button>
+      <button onClick={()=>launch({...fresh(s.agent),rules:{...s.rules}})}>Restart</button>
       <button className="guide-link" onClick={()=>ask(true)}>Reset sessions</button>
       <label><input type="checkbox" checked={instant} onChange={e=>setInstant(e.target.checked)}/> Instant mode</label>
     </fieldset>

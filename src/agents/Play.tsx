@@ -39,6 +39,8 @@ export function Controls({session:s,act}:{session:Session;act:(event:Event)=>voi
     </details>
     <details><summary>Agent and company directory</summary>
       <p><strong>{company} / Synthetic data</strong></p><p>{t.objective} {t.policy}</p>
+      <p>Request fields — {Object.values(t.fields).join(', ')}.</p>
+      <p>Supported requests — {t.sample} You can also change the request, review policy, check status or ask for help.</p>
       <p>Employee submits and confirms. Reviewers decide assigned requests. Ask for human help to transfer a blocked request to an operator.</p>
       <p>Completion requires {t.actions.join(' and ')}. Try status, policy, submit, confirm, retry, cancel or human help.</p>
       <p>{requester} requests work. {delegate} is the delegated manager. {finance} reviews expenses.</p>
@@ -60,7 +62,10 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
   const support=s.state==='Escalated'&&s.role===operator
   const actions:string[]=[]
   if(!terminal(s)){
-    if(reviewer) actions.push('Approve','Delegate')
+    if(reviewer) {
+      actions.push('Approve')
+      if(s.role==='Manager'&&s.faults.includes('Delegated approver available')&&!s.delegated)actions.push('Delegate')
+    }
     if(support) actions.push('Resolve','Return to agent','Cancel')
     if(s.role==='Employee'&&s.state!=='Escalated'){
       if(s.state==='Awaiting confirmation') actions.push('Confirm')
@@ -83,7 +88,7 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         <div className="agent-row"><h2>{t.name} Agent</h2><span className="badge">{s.state}</span></div>
         <div className="agent-feed" ref={feed} role="log" aria-label="Conversation">
           {s.messages.map((m,i)=><div key={i} className={m.source==='User'?'outgoing':m.source==='System notification'?'notice':''}>
-            <small>{m.source==='User'?m.role:m.source}</small>{m.text}
+            <small>{m.source==='User'?m.role:m.source}{m.model?' / '+m.model:''}</small>{m.text}
           </div>)}
         </div>
         <div className="agent-buttons">{actions.map(a=><button key={a} disabled={busy} className="compact" onClick={()=>send(a)}>{a}</button>)}
@@ -109,6 +114,7 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         </dl>
         <p>{info.policy}</p>
         <small>Completed steps — {s.done.join(', ')||'None'}</small>
+        {!terminal(s)&&<small>Pending — {info.tasks.filter(task=>!s.done.includes(task)).join(', ')}</small>}
         <details><summary>Approval history</summary>
           {s.log.filter(e=>/approv|reject|revision/i.test(e.operation)).map((e,i)=><p key={i}>{e.time} {e.role} / {e.operation} — {e.result}</p>)}
         </details>
@@ -121,7 +127,7 @@ export function Play({session:s,act,send,busy,stop}:{session:Session;act:(event:
         <p>Pending at transfer — {s.handoff.pending.join(', ')}</p>
         <p>Review details and active conditions. Correct the request or ask for more information before returning it to the agent.</p>
       </section>}
-      <Controls session={s} act={act}/>
+      <fieldset disabled={busy}><Controls session={s} act={act}/></fieldset>
     </div>
     {dialog&&<Dialog title={dialog} close={close}><form onSubmit={e=>{
       e.preventDefault()

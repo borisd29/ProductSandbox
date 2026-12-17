@@ -3,7 +3,7 @@ import { Dialog } from '../Dialog'
 import { backlogValue, inputLimits, itemKey, nextItemId, timeInHours, units, type Item, type Workspace } from '../model'
 import { blankRequirements, categories, steps } from '../requirements'
 import { agents } from './world'
-import { builtins, metrics, type Report, type Result, type Scenario } from './scenarios'
+import { builtins, coverageAdvice, metrics, type Report, type Result, type Scenario } from './scenarios'
 import { download } from './storage'
 import { uid } from './Builder'
 export type Product={data:Workspace;change:(data:Workspace)=>void;navigate:(proof:boolean,id?:number)=>void}
@@ -13,11 +13,11 @@ function Feedback({row,data,change,navigate}:Product&{row:Result}){
   const close=()=>open('')
   const c=row.config
   const feature=data.items.find(i=>i.id===c.feature)
-  const [target,pick]=useState(c.feature??data.items[0]?.id)
+  const [target,pick]=useState(c.feature)
   const item=data.items.find(i=>i.id===target)
   const existing=data.items.find(i=>i.proposal===c.id)
   const category=categories[c.category]
-  const gap=item?.spec?.coverage[c.category]?.status!=='covered'
+  const {gap,message}=coverageAdvice(c.category,item?.spec?.coverage[c.category])
   const criterion=item?.spec?.criteria.find(a=>a.proposal===c.id)
   const unit=data.scenarios[data.active].unit
   return <div className="feedback">
@@ -28,7 +28,7 @@ function Feedback({row,data,change,navigate}:Product&{row:Result}){
     <label>Review coverage for<select value={item?.id??''} onChange={e=>pick(+e.target.value)}>
       <option value="">Choose feature</option>{data.items.map(i=><option key={i.id} value={i.id}>{itemKey(i,data.prefix)} {i.title}</option>)}
     </select></label>
-    {item&&<p>{category[0]} — {gap?'Review this coverage gap. '+category[1]:'Marked covered. Check that the examples reflect this test.'}</p>}
+    {item&&<p>{category[0]} — {message}</p>}
     <div className="agent-buttons mt-3">
       {item&&<button className="compact" onClick={()=>navigate(true,item.id)}>Open SpecProof</button>}
       {item&&<button className="compact" disabled={!!criterion} onClick={()=>open('Propose criterion')}>{criterion?'Criterion proposed':'Propose criterion'}</button>}

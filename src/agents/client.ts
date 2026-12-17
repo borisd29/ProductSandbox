@@ -3,6 +3,7 @@ import type { BrowserProvider, languageTask } from './hybrid.ts'
 export type Metrics={initialization:number;first:number;generation:number;speed:number|null;finish:string}
 
 export class BrowserAIProvider implements BrowserProvider {
+  modelId?:string
   private worker?:Worker
   private pending?:{resolve:(raw:string)=>void;reject:(reason:Error)=>void}
   private timer?:ReturnType<typeof setTimeout>
@@ -16,6 +17,7 @@ export class BrowserAIProvider implements BrowserProvider {
   load(model:Model,signals:Signals,consent:boolean,progress:(value:number,text:string)=>void,ready:(metrics:Metrics)=>void){
     if(!mayLoad(consent,signals,model))throw Error('Activation unavailable or not authorized.')
     this.dispose()
+    this.modelId=model.id
     const worker=this.factory()
     this.worker=worker
     const fail=(reason:string)=>{

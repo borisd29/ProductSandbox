@@ -15,7 +15,7 @@ const prefs=()=>readLocal('preference',{remember:false,dismiss:false,index:0},p=
 export function useMode(onChange:(message:string)=>void){
   const [pref]=useState(prefs)
   const [remember,rememberSet]=useState(pref.value.remember)
-  const [dismiss,hide]=useState(pref.value.dismiss)
+  const [dismiss,hide]=useState(()=>{try{return pref.value.dismiss||sessionStorage.getItem('productsandbox.ai.dismissed')==='yes'}catch{return pref.value.dismiss}})
   const [index,choose]=useState(pref.value.index)
   const [signals,update]=useState<Signals>()
   const [version,refresh]=useState(0)
@@ -35,12 +35,16 @@ export function useMode(onChange:(message:string)=>void){
   useEffect(()=>{
     let live=true
     update(undefined)
-    detect(model).then(v=>{if(live)update(v)})
-    return ()=>{live=false}
+    const timer=setTimeout(()=>{
+      if(live)update({secure:isSecureContext,gpu:!!navigator.gpu,runtime:typeof Worker!=='undefined'&&typeof WebAssembly!=='undefined'&&'caches' in globalThis})
+    },8000)
+    detect(model).then(v=>{clearTimeout(timer);if(live)update(v)})
+    return ()=>{live=false;clearTimeout(timer)}
   },[model,version])
   useEffect(()=>()=>client.current?.dispose(),[])
   const [prefError,setPrefError]=useState(false)
   useEffect(()=>{
+    if(dismiss)try{sessionStorage.setItem('productsandbox.ai.dismissed','yes')}catch{/* optional */}
     if(!pref.blocked)setPrefError(!writeLocal('preference',remember?{remember,dismiss,index}:{remember:false,dismiss:false,index:0}))
   },[remember,dismiss,index,pref])
   function stop(reason='Simulation Mode is now active.'){
@@ -88,6 +92,7 @@ export function useMode(onChange:(message:string)=>void){
   const status=loading?(progress.amount>=1?'Initializing Browser AI':'Downloading model'):metrics?'Browser AI Active — '+model.name:error?'Switched to Simulation':!report?'Checking compatibility':descriptions[report.level][0]
   const details=<>
     <p>{report?.reason}</p>
+    {allowed&&<p>{report?.level==='SUPPORTED'?'Start with Lightweight to minimize the download and memory use.':'Simulation is recommended. Choose Lightweight if you want to try local inference.'}</p>}
     <p>Requires a secure context, WebGPU, WebAssembly, workers and Cache Storage. Both q4f32 models work without shader-f16.</p>
     <dl>{Object.entries(minimum).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{signals?.limits?.[k as keyof typeof minimum]??'Unknown'} / min {v}</dd></div>)}</dl>
     <p>Adapter features — {signals?.features?.join(', ')||'Unknown'}</p>
@@ -103,6 +108,7 @@ export function useMode(onChange:(message:string)=>void){
     <div className={'agent-mode '+(metrics?'ai-active':'')}>
       {metrics?<Cpu/>:<Workflow/>}<strong>{metrics?status:'Simulation Mode'}</strong>
       {!metrics&&<span role="status">{status}</span>}
+      {slow&&<span className="badge pending">Limited Performance</span>}
       <button className="compact ml-auto" onClick={()=>open('Models and compatibility')}>Manage models</button>
       {metrics&&<button className="compact" onClick={()=>stop()}>Switch to Simulation</button>}
     </div>
@@ -111,7 +117,7 @@ export function useMode(onChange:(message:string)=>void){
     {slow&&!slowOk&&<div className="unit-note">Browser AI is running slowly on your device. You can continue using it or switch to Simulation Mode for faster responses.
       <button onClick={()=>accept(true)}>Continue with Browser AI</button></div>}
     {report&&!loading&&!metrics&&(!dismiss||error)&&<section className="agent-card mode-info">
-      <p>{descriptions[report.level][1]}</p>{controls}
+      <p>{error?'Retry when ready, or choose the Lightweight model in Manage models.':descriptions[report.level][1]}</p>{controls}
       <button className="guide-link" onClick={()=>open('Models and compatibility')}>{allowed?'View technical details':'View compatibility requirements'}</button>
       {!allowed&&<button className="guide-link ml-3" onClick={()=>refresh(v=>v+1)}>Check compatibility again</button>}
       <label className="block"><input type="checkbox" checked={remember} onChange={e=>rememberSet(e.target.checked)}/> Remember my preference on this device</label>

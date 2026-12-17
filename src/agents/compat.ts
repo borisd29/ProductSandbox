@@ -18,7 +18,7 @@ export function classify(s:Signals,m:Model):{level:'SUPPORTED'|'LIMITED'|'UNSUPP
   }
   if(!s.adapter||Object.keys(minimum).some(key=>s.limits?.[key as keyof typeof minimum]===undefined))return {level:'UNKNOWN',reason:'The adapter or required limits could not be inspected.'}
   if(s.free!==undefined&&!s.cached&&s.free<m.weights)return {level:'LIMITED',reason:'Estimated free storage is below the weight download size.'}
-  if(s.fallback||s.limits!.maxBufferSize!<2**30||s.limits!.maxStorageBufferBindingSize!<2**30)return {level:'LIMITED',reason:'The adapter uses software rendering or reduced WebLLM buffer limits.'}
+  if(s.fallback||(s.limits?.maxBufferSize??0)<2**30||(s.limits?.maxStorageBufferBindingSize??0)<2**30)return {level:'LIMITED',reason:'The adapter uses software rendering or reduced WebLLM buffer limits.'}
   return {level:'SUPPORTED',reason:'WebGPU and required runtime limits are present. Available GPU memory is unknown.'}
 }
 export function mayLoad(consent:boolean,s:Signals,m:Model){

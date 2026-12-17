@@ -61,3 +61,34 @@ test('human escalation, correction and cancellation preserve context',()=>{
   assert.equal(back.fields.quantity,'4')
   assert.equal(run(back,'Cancel my request.','Submit').state,'Cancelled')
 })
+
+test('reviewer notes containing policy or cost terms stay review decisions',()=>{
+  const manager=run(big,{role:'Manager'})
+  assert.equal(run(manager,'Reject: violates policy').state,'Rejected')
+  assert.equal(run(manager,'Request information: clarify the price').state,'Awaiting clarification')
+  assert.equal(run(manager,'Return for revision: wrong department').approved,false)
+  assert.equal(run(manager,{faults:['Approval rejected']},'Approve').state,'Rejected')
+})
+test('changed rules require confirmation again and manager absence holds the order',()=>{
+  const pending=run(purchase,'Submit',{rules:{...purchase.rules,threshold:100}},'Confirm')
+  assert.equal(pending.confirmed,false)
+  const delayed=run(pending,{faults:['Manager unavailable']},'Submit','Confirm',{role:'Manager'},'Approve')
+  assert.equal(delayed.state,'Awaiting approval')
+  assert.equal(run(delayed,{faults:['Manager unavailable','Delegated approver available']},'Approve').state,'Completed')
+})
+test('words, uncertain ranges and unsupported actors cannot silently execute',()=>{
+  assert.equal(run(purchase,'Make it twenty-five').fields.quantity,'25')
+  assert.equal(run(purchase,'Make it one hundred and ten').fields.quantity,'110')
+  assert.equal(run(purchase,'Make it 10 or 20').state,'Awaiting clarification')
+  assert.equal(run(purchase,{role:'Manager'},'Submit','Confirm').done.length,0)
+  for(const f of ['Missing required information','Insufficient permissions','Budget exceeded','Duplicate request','Conflicting policies','Unapproved vendor','Invalid request quantity'] as const){
+    assert.equal(run(purchase,{faults:[f]},'Submit','Confirm').done.length,0)
+  }
+})
+test('threshold equality and receipt conditions apply to actual values',()=>{
+  assert.equal(examine({...purchase,rules:{...purchase.rules,threshold:300}}).approval,undefined)
+  const expense=start('expense','EXP',{category:'Travel',amount:'51',receipt:'Attached'})
+  assert.equal(run(expense,{faults:['Missing receipt']},'Submit').state,'Failed')
+  assert.equal(run(expense,'Submit','Confirm',{role:'Manager'},'Approve').done.length,0)
+  assert.equal(run(expense,'Submit','Confirm',{role:'Finance reviewer'},'Approve').state,'Completed')
+})
